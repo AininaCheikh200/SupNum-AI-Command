@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "exaone": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "EXAONE",
+      "options": {
+        "baseURL": "https://api.exaone.ai/v1",
+        "apiKey": "{env:EXAONE_API_KEY}"
+      },
+      "models": {
+        "k-exaone_v2.5": { "name": "K-EXAONE 2.5" }
+      }
+    }
+  }
+}
