@@ -1,0 +1,7 @@
+{
+  "name": "supnum-ai-command",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Monorepo for SUPNUM AI COMMAND. The pnpm workspace coordinates frontend/package layout; Python services (services/bridge, workers/daemon) pin their own dependencies. See PROJECT_SPEC.md and TEAM.md.",
+  "license": "UNLICENSED"
+}
