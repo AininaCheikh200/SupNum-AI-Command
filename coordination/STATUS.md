@@ -18,7 +18,7 @@ Completed:
 - Coordination files and `HANDOFFS/A-to-B-001.md` (status, decisions, blockers, task rows, contract status, handoff replying to B's `B-to-A-001.md`).
 
 In progress:
-- CI workflow `.github/workflows/ci.yml` authored (bridge pytest + contract validation jobs). Authoring only: the first real run happens on GitHub push/PR and cannot be executed inside this sandbox; not claimed as verified.
+- CI workflow drafted (bridge pytest + contract validation jobs) and preserved inert at `scripts/ci-workflow-draft.yml`: the server refused pushing `.github/workflows/ci.yml` because the token lacks the `workflows` permission (BLK-005). First real run also cannot happen inside this sandbox; not claimed as verified.
 
 Next:
 - PR into `main` from `agent-a/platform` (automation/human per repo policy).

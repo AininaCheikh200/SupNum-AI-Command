@@ -44,4 +44,15 @@ What is needed: hub access per PROJECT_SPEC §13/§22 (WSL2/Ubuntu 24.04, Docker
 Proposed workaround: compose definitions and `.env.example` committed; this blocker records that deployment/verification is pending; no claim that those services run.
 Human intervention required: Yes.
 
-No blocker affects the code-level Phase 1 acceptance criteria in `TASKS.md` (A-001..A-005); BLK-004 explains why Day-1 operational exit criteria cannot yet be claimed.
+## BLK-005 — CI workflow file requires workflows-scoped push permission
+Status: OPEN (infrastructure/permission).
+Reported: 2026-11-24 by Agent A.
+Blocking issue: `git push` of `.github/workflows/ci.yml` was refused by the server — "refusing to allow a GitHub App to create or update workflow ... without workflows permission".
+Responsible agent: human owner / repository automation holder with workflows-scoped write access.
+Affected feature: CI enforcement for bridge tests and contract validation (TEAM.md §9).
+Why progress is blocked: the available app token can push regular content but not workflow files.
+What is needed: push by an authorized actor, or enable workflows write for the automation, then the draft can be placed at `.github/workflows/ci.yml` (content preserved at `scripts/ci-workflow-draft.yml`; original in commit `6554c8b` history).
+Proposed workaround: draft preserved and marked inert; CI design recorded in DECISIONS D-A007; no claim that a runnable workflow exists.
+Human intervention required: Yes, optional but requested if CI enforcement is wanted before Phase 2.
+
+No blocker affects the code-level Phase 1 acceptance criteria in `TASKS.md` (A-001..A-004 plus A-005's draft); BLK-004 explains why Day-1 operational exit criteria cannot yet be claimed.

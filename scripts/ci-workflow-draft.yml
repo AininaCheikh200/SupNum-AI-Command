@@ -1,3 +1,19 @@
+# DRAFT GitHub Actions workflow for SUPNUM Bridge CI (Agent A).
+#
+# NOT ACTIVE: this file is intentionally NOT under .github/workflows/ because
+# the available push token lacks the "workflows" permission
+# (server refused the push of .github/workflows/ci.yml: "refusing to allow a
+# GitHub App to create or update workflow ... without workflows permission").
+# A person, or an automation with workflows-scoped write access, can move this
+# file to .github/workflows/ci.yml (or re-apply the version committed as
+# 6554c8b in coordination branch history) to enable it.
+#
+# Intended jobs:
+#   bridge-tests: Python 3.14 + pinned services/bridge/requirements-dev.txt +
+#                 python -m pytest services/bridge/tests -v
+#   contract-validation: pinned scripts/requirements.txt +
+#                 python scripts/validate_contracts.py
+
 name: ci
 
 on:

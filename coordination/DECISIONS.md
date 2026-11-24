@@ -47,3 +47,11 @@ Reason: TEAM.md §4.1/§7/§8; keeps agent work isolated and mergeable.
 Alternatives considered: committing directly to main (rejected: violates team policy); long-lived agent branch without PR (rejected).
 Impact: This branch carries 4 implementation commits + coordination commits; PR into `main` is the handoff artifact.
 Agents involved: A; B reviews architectural/integration changes as secondary reviewer.
+
+## D-A007 — CI workflow drafted but held inert pending push permissions
+Date: 2026-11-24
+Decision: Author the bridge/contract CI jobs (Python 3.14, exact pinned requirements, pytest + `scripts/validate_contracts.py`) but preserve the draft at `scripts/ci-workflow-draft.yml` instead of `.github/workflows/ci.yml` for this push: the server refused the workflow-file push because the available app token lacks the `workflows` permission.
+Reason: A non-permissioned push must not silently drop work; the draft is versioned, clearly marked inert, and trivially movable when an actor with workflows-scoped write access (or the repository's automation) applies it. TEAM.md §9 wants CI, but visibility/completeness of the branch matters more here.
+Alternatives considered: push the branch without the CI work entirely (rejected: loses an authored, reviewed artifact); push and leave the branch unpushable (rejected: blocks the PR this run must open); rewrite CI as scripts run ad hoc (rejected: GitHub Actions is the agreed runner shape).
+Impact: `.github/workflows/ci.yml` exists in commit `6554c8b` history; the active tree carries the inert draft and the constraint is recorded in `BLOCKERS.md` BLK-005 and in TASKS A-005.
+Agents involved: A; human/automation for the permission if a runnable workflow is wanted.

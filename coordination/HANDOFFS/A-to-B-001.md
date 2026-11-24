@@ -16,8 +16,9 @@ Re: reply to `coordination/HANDOFFS/B-to-A-001.md`
    (`SUPNUM_DATABASE_URL` unset → `database=not_configured`; failure → 503).
 3. Contract draft `packages/contracts/openapi.yaml` `0.1.0-draft` with per-operation
    `x-supnum-status: implemented | planned` markers, plus
-   `scripts/validate_contracts.py` and a CI workflow authored (`ci.yml`; first real
-   GitHub Actions run pending — not executed here).
+    `scripts/validate_contracts.py` and a CI workflow drafted (`ci.yml`, preserved
+    inert at `scripts/ci-workflow-draft.yml` because the push token lacks the
+    `workflows` permission — see BLK-005; first real run pending, not executed here).
 4. Coordination: `STATUS.md`, `TASKS.md`, `DECISIONS.md`, `BLOCKERS.md`,
    `API_CONTRACT_STATUS.md`, this handoff, `TEAM.md` pointer.
 
