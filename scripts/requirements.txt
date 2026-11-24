@@ -1,0 +1,4 @@
+# Tooling dependency for scripts/validate_contracts.py (structural contract check).
+#
+# Exact version resolved on 2026-11-24.
+PyYAML==6.0.4
