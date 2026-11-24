@@ -9,7 +9,7 @@ Status: COMPLETE — Phase 1 scope of this run implemented and tested; PR into `
 Current task: Phase 1 — monorepo scaffold, coordination files, FastAPI bridge (`/health`, `/ready`) with passing pytest, first API contract draft.
 
 Completed:
-- Created branch `agent-a/platform` from `main` (`6931a05`) and committed the Phase 1 work on it (hashes in Shared status).
+- Created branch `agent-a/platform` from `main` (`6931a05`), committed the Phase 1 work on it (hashes in Shared status) and pushed it to `origin/agent-a/platform`.
 - Monorepo root scaffold: `compose.yaml`, `.env.example`, `.gitignore`, `.gitattributes`, `pnpm-workspace.yaml`, `package.json`, expanded `README.md`.
 - `services/bridge/` FastAPI app: `GET /health` (liveness, no dependency probing) and `GET /ready` (readiness; optional PostgreSQL probe only when `SUPNUM_DATABASE_URL` is set, otherwise reported as `database=not_configured`).
 - pytest suite `services/bridge/tests/test_health.py`: **8 passed, 1 warning** (Python 3.14.4, pytest 9.2.0, fastapi 0.165.0, httpx 0.28.1 venv in `/tmp`, never committed). Warning is a Starlette deprecation notice about httpx in the resolved version pair, not a test failure.
@@ -21,7 +21,7 @@ In progress:
 - CI workflow drafted (bridge pytest + contract validation jobs) and preserved inert at `scripts/ci-workflow-draft.yml`: the server refused pushing `.github/workflows/ci.yml` because the token lacks the `workflows` permission (BLK-005). First real run also cannot happen inside this sandbox; not claimed as verified.
 
 Next:
-- PR into `main` from `agent-a/platform` (automation/human per repo policy).
+- PR #3 into `main` from `agent-a/platform` is open for review: https://github.com/AininaCheikh200/SupNum-AI-Command/pull/3.
 - On first integration merge, reconcile `coordination/` files added on both divergent branches — see Shared status.
 - Phase 2: freeze worker wire shapes (enrollment, auth, heartbeat, capability, job lease, progress, result, errors) and implement bridge endpoints per the draft.
 
@@ -57,7 +57,7 @@ Latest commit (observed): `091f0a8` on `origin/agent-b/frontend-workers`. Note: 
 
 Current milestone: Phase 1 — parallel foundation. A side implemented and locally verified; B reports daemon core done, UI waiting on contract reconciliation.
 
-Integration status: No cross-branch integration yet. Both branches added coordination files from different bases (A from `6931a05`, B from `064af92`); the first merge into `main` must reconcile `coordination/STATUS.md`, `TASKS.md`, `DECISIONS.md`, `BLOCKERS.md` preserving both agents' records (TEAM.md §8.4). No silent overwrite is intended by either side.
+Integration status: PR #3 (this branch) is open into `main`; no cross-branch integration yet. Both branches added coordination files from different bases (A from `6931a05`, B from `064af92`); the first merge into `main` must reconcile `coordination/STATUS.md`, `TASKS.md`, `DECISIONS.md`, `BLOCKERS.md` preserving both agents' records (TEAM.md §8.4). No silent overwrite is intended by either side.
 
 Critical blockers: None critical.
 

@@ -90,6 +90,6 @@ Re: reply to `coordination/HANDOFFS/B-to-A-001.md`
 ## Relevant commit / PR
 
 Implementation commits: `a9aa741` (scaffold), `a9f7b22` (bridge), `097a2e7`
-(contract + validator), `6554c8b` (CI); then this coordination commit. PR into
-`main` opened from the branch; number recorded in STATUS and this file once
-created (repository automation also handles push/PR if used).
+(contract + validator), `6554c8b` (CI), `9fb9c67` and `542b2be` (coordination;
+tip `542b2be` at PR open). Pushed to `origin/agent-a/platform`; PR #3 into
+`main`: https://github.com/AininaCheikh200/SupNum-AI-Command/pull/3.
