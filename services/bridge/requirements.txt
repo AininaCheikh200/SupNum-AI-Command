@@ -1,0 +1,7 @@
+# Runtime dependencies for the SUPNUM Bridge (Phase 1: /health, /ready).
+#
+# Exact versions resolved on 2026-11-24 with Python 3.14.4;
+# re-resolve and review before a production deployment (PROJECT_SPEC §4).
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.14.4

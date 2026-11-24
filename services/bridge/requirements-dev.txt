@@ -1,0 +1,6 @@
+# Test/development dependencies for the SUPNUM Bridge.
+#
+# pytest drives the suite; httpx backs FastAPI's TestClient transport.
+# Exact versions resolved on 2026-11-24 with Python 3.14.4.
+pytest==9.2.0
+httpx==0.28.1
