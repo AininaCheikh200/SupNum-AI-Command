@@ -88,6 +88,11 @@ Completed:
   defaults consistent with B's implementation (Bearer; server-assigned intervals applied via
   `_apply_server_intervals`; enrollment token in JSON body — B's client also sends an
   `X-Enrollment-Token` header).
+- Independent consumer check of the bridge's two implemented operations, run with the project-pinned
+  Python deps (no Docker): `services/bridge/tests` → 8 passed, 1 warning; live probes of
+  `GET /health` → `{"status":"ok",...}` and `GET /ready` → `{"status":"ready",...,"checks":{"database":"not_configured"}}`
+  on 127.0.0.1. Planned endpoints absent, as expected for the draft; nothing beyond the implemented
+  surface was exercised.
 - Integration support: reviewed A's PR/contract as the secondary consumer (TEAM.md §4.3/§8.3/§15);
   resolved the `coordination/` add/add conflicts from §8.4 preserving both agents' records; no silent
   overwrite.

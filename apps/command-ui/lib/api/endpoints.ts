@@ -1,9 +1,12 @@
 /**
  * Provisional bridge paths used by the dashboard.
  *
- * These mirror `Project.md` §10 and the provisional read API in
- * `coordination/HANDOFFS/B-to-A-001.md`. When Agent A publishes the canonical
- * contract, only this module (and `parse.ts`) should need to change.
+ * These mirror PROJECT_SPEC.md §10 and the provisional read API in
+ * `coordination/HANDOFFS/B-to-A-001.md`; they were compared against the canonical draft
+ * `packages/contracts/openapi.yaml` (0.1.0-draft, 2026-11-24) on 2026-11-30 — reserved paths
+ * align, and the Paperclip-backed reads and emergency stop are not yet reserved in the draft
+ * (see the handoff addendum). When Agent A implements the planned endpoints, only this module
+ * (and `parse.ts`) should need to change.
  */
 
 function segment(value: string): string {
