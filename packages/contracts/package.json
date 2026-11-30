@@ -1,0 +1,19 @@
+{
+  "name": "@supnum/contracts",
+  "version": "0.1.0-draft",
+  "private": true,
+  "description": "SUPNUM AI COMMAND canonical API contract (OpenAPI 3.0.3)",
+  "scripts": {
+    "validate": "python3 ../../scripts/validate_contracts.py"
+  },
+  "files": [
+    "openapi.yaml",
+    "README.md"
+  ],
+  "keywords": [
+    "openapi",
+    "api-contract",
+    "supnum"
+  ],
+  "license": "Proprietary"
+}

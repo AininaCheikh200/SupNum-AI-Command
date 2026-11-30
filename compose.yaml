@@ -8,8 +8,7 @@
 # Image tags are used here for the reproducible minor line; pin digests at
 # deployment freeze (PROJECT_SPEC §4.2). PostgreSQL state lives in the named
 # volume `pgdata`; keep repository volumes inside the WSL2 Linux filesystem.
-# Dev password defaults are convenience-only: override them in `.env` and never
-# reuse them outside a local sandbox.
+# **No default password**: POSTGRES_PASSWORD must be set via .env (e.g. openssl rand -hex 24).
 name: supnum-ai-command
 
 services:
@@ -17,7 +16,7 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-supnum}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-supnum}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-supnum}
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -39,10 +38,20 @@ services:
       # When set, the bridge probes this DSN for readiness (driver required).
       SUPNUM_DATABASE_URL: ${SUPNUM_DATABASE_URL:-}
       SUPNUM_BRIDGE_PORT: ${SUPNUM_BRIDGE_PORT:-8787}
+      SUPNUM_LOG_LEVEL: ${SUPNUM_LOG_LEVEL:-info}
+      SUPNUM_BRIDGE_DB_PATH: ${SUPNUM_BRIDGE_DB_PATH:-/app/data/bridge.db}
+      SUPNUM_BRIDGE_ADMIN_TOKEN: ${SUPNUM_BRIDGE_ADMIN_TOKEN:-}
+      SUPNUM_ENROLLMENT_TOKEN: ${SUPNUM_ENROLLMENT_TOKEN:-}
     depends_on:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8787/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
 
 volumes:
   pgdata:

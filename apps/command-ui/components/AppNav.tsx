@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { StatusBadge } from "@/components/StatusBadge";
 import { useBridge } from "@/lib/bridge";
+import { formatTimestamp } from "@/lib/format";
 import { useTimezone } from "@/lib/timezone";
 import type { ConnectionState } from "@/lib/api/types";
 import type { Tone } from "@/lib/status";
@@ -89,7 +90,7 @@ export function AppNav() {
             {bridgeConfigured === false
               ? "Bridge URL not configured"
               : lastContactAt
-                ? `Contact ${new Date(lastContactAt).toLocaleTimeString()}`
+                ? `Contact ${formatTimestamp(new Date(lastContactAt).toISOString(), timeZone)}`
                 : "No contact yet"}
           </span>
         </div>

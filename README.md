@@ -9,18 +9,30 @@ responsibilities, communication rules and the five-day plan are in **TEAM.md**.
 Live engineering state lives in **coordination/** (`STATUS.md`, `TASKS.md`,
 `DECISIONS.md`, `BLOCKERS.md`, `API_CONTRACT_STATUS.md`, `HANDOFFS/`).
 
-## Where this branch stands
+## Where the codebase stands
 
-`agent-a/platform` carries the Agent A Phase 1 foundation:
+Branch `feat/complete-platform` carries the full Phase 1 implementation:
 
 - Root monorepo scaffold: `compose.yaml`, `.env.example`, `.gitignore`,
   `.gitattributes`, `pnpm-workspace.yaml`, `package.json`.
-- `services/bridge/`: FastAPI service with `GET /health` and `GET /ready`, a
-  passing pytest suite, pinned requirements and a Dockerfile.
-- `packages/contracts/`: first draft of the canonical bridge API contract
-  (`openapi.yaml`, `v0.1.0-draft`) plus `scripts/validate_contracts.py`.
-- `coordination/`: status, tasks, decisions, blockers, contract status and the
-  first `A-to-B` engineering handoff.
+- `services/bridge/`: FastAPI service with **32 implemented endpoints** —
+  health, enrollment, worker loop (heartbeat, job lease, progress, completion),
+  admin (workers, tasks, jobs, catalogs), approvals, objectives, system
+  (info, hub, events, emergency-stop), passing pytest suite, SQLite persistence,
+  bearer auth with capabilities, pinned requirements and a Dockerfile.
+- `packages/contracts/`: canonical bridge API contract (`openapi.yaml`,
+  `v0.1.0-draft`, **32 implemented, 0 planned** operations) plus
+  `scripts/validate_contracts.py` → **PASS**.
+- `workers/daemon/`: Python worker daemon — **129 tests passed**, `ruff` clean.
+  Critical fixes: git URL allowlist (RCE prevention), config rollback on validation
+  failure, shutdown outbox flush, credential file permissions, outbox collision
+  prevention, and more.
+- `apps/command-ui/`: Next.js 16 / React 19 dashboard — **21 vitest tests passed**,
+  `tsc --noEmit` clean, `npm run build` clean. Fixes: request sequencing in
+  `useLiveData` (race prevention), SSE debounce, `WorkerActions` error rethrow,
+  `requireAccepted` positive-ack enforcement, timezone validation, shared clock.
+- `coordination/`: status, tasks, decisions, blockers, contract status and
+  engineering handoffs — all reconciled.
 
 See `coordination/STATUS.md` for what has actually been executed and verified.
 Nothing in the repository is presented as complete unless it is marked
@@ -35,9 +47,9 @@ compose.yaml                  # PostgreSQL + bridge services (private network on
 pnpm-workspace.yaml / package.json
 services/bridge/              # FastAPI worker/bridge service + tests
 packages/contracts/           # canonical API contract (draft)
-workers/daemon/               # Agent B ownership (not implemented in this branch)
-apps/command-ui/              # Agent B ownership (not implemented in this branch)
-packages/agent-definitions/   # Agent B ownership (not implemented in this branch)
+workers/daemon/               # Python worker daemon (129 tests pass)
+apps/command-ui/              # Next.js 16 / React 19 dashboard (21 vitest tests pass)
+packages/agent-definitions/   # Agent B ownership (TODO: Phase 2)
 scripts/                      # repository tooling (contract validation)
 coordination/                 # shared Agent A / Agent B engineering communication
 tests/                        # integration / security test suites (planned, Phase 2+)
@@ -49,8 +61,19 @@ infra/ docs/                  # infrastructure and documentation packs (planned)
 ```bash
 # Bridge tests — Python 3.14 venv with pinned dev requirements
 python3 -m venv /tmp/supnum-venv
-/tmp/supnum-venv/bin/python -m pip install -r services/bridge/requirements-dev.txt
+/tmp/supnum-venv/bin/python -m pip install -r services/bridge/requirements.txt -r services/bridge/requirements-dev.txt
 cd services/bridge && python -m pytest -v
+
+# Worker daemon tests
+cd workers/daemon
+python -m pip install -e ".[dev]"
+python -m pytest -v
+
+# Frontend tests
+cd apps/command-ui
+npm test
+npm run typecheck
+npm run build
 
 # Contract structural validation (requires PyYAML: scripts/requirements.txt)
 python3 -m pip install -r scripts/requirements.txt

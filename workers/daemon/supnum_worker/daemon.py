@@ -12,6 +12,7 @@ import random
 import threading
 import time
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any, Callable, Dict, Optional
 
 from . import __version__
@@ -176,6 +177,18 @@ class WorkerDaemon:
                 f"{self.credentials.hub_url} but config points to {self.config.hub_url}; "
                 "re-enroll or correct the config"
             )
+
+        # Check credential expiry before attempting any hub communication
+        if self.store.is_expired():
+            self.logger.error("Worker credential has expired; re-enrollment required")
+            raise CredentialError("worker credential has expired")
+        if self.store.expires_soon(within=timedelta(hours=24)):
+            expiry_info = self.store.get_expiry_info()
+            self.logger.warning(
+                "Worker credential expires soon (in %d seconds); plan re-enrollment",
+                expiry_info.get("remaining_seconds", 0),
+            )
+
         if self.client is None:
             self.client = self._make_client(self.credentials)
         self.state.load()
@@ -302,6 +315,20 @@ class WorkerDaemon:
                 if self._hub_paused:
                     self._stop.wait(2.0)
                     continue
+
+                # Check credential expiry periodically
+                if self.store.is_expired():
+                    self.logger.error("Worker credential has expired; stopping daemon")
+                    self._handle_revoke("credential expired")
+                    reason = "credential-expired"
+                    break
+                if self.store.expires_soon(within=timedelta(hours=24)):
+                    expiry_info = self.store.get_expiry_info()
+                    self.logger.warning(
+                        "Worker credential expires soon (in %d seconds); plan re-enrollment",
+                        expiry_info.get("remaining_seconds", 0),
+                    )
+
                 # Retry buffered results even when no new job arrives; otherwise a
                 # transient completion failure would wait for the next job or shutdown.
                 self._flush_outbox()
