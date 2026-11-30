@@ -14,7 +14,10 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: `npm run dev -- -p ${PORT}`,
+    // Serve the production build (`next build` + `next start`) rather than `next dev`:
+    // the smoke suite asserts post-hydration UI states, and dev mode did not
+    // reliably commit client state updates when driven headless here.
+    command: `npm run build && npm run start -- -p ${PORT}`,
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
