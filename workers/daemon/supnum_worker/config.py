@@ -296,6 +296,20 @@ def load_config(
     if not hub_url and require_hub and explicit_path:
         raise ConfigError("hub_url is required")
 
+    labels_raw = merged.get("labels") or {}
+    if not isinstance(labels_raw, Mapping):
+        raise ConfigError("labels must be an object of string values")
+    labels: Dict[str, str] = {}
+    for key, value in labels_raw.items():
+        if not isinstance(key, str) or not key.strip():
+            raise ConfigError("labels keys must be non-empty strings")
+        if isinstance(value, bool):
+            labels[key] = "true" if value else "false"
+        elif isinstance(value, (str, int, float)):
+            labels[key] = str(value)
+        else:
+            raise ConfigError(f"labels.{key} must be a string, number or boolean")
+
     docker_raw = merged.get("docker") if isinstance(merged.get("docker"), dict) else {}
     docker = DockerConfig(
         binary=docker_raw.get("binary") or None,
@@ -327,7 +341,7 @@ def load_config(
         artifact_max_bytes=_parse_int(merged.get("artifact_max_bytes", 2_000_000), "artifact_max_bytes"),
         artifact_inline_max_bytes=_parse_int(merged.get("artifact_inline_max_bytes", 64_000), "artifact_inline_max_bytes"),
         max_log_bytes=_parse_int(merged.get("max_log_bytes", 16_000), "max_log_bytes"),
-        labels={str(k): str(v) for k, v in (merged.get("labels") or {}).items()},
+        labels=labels,
         docker=docker,
     )
     if require_hub:

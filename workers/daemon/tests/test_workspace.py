@@ -64,6 +64,18 @@ def test_unsafe_artifact_glob_is_ignored(tmp_path):
     manager.cleanup(prepared)
 
 
+def test_repository_url_cannot_inject_git_options(tmp_path):
+    manager = WorkspaceManager(tmp_path)
+    with pytest.raises(WorkspaceError, match="must not start"):
+        manager.prepare(_job(repository={"url": "--upload-pack=evil"}))
+
+
+def test_base_ref_cannot_inject_git_options(tmp_path):
+    manager = WorkspaceManager(tmp_path)
+    with pytest.raises(WorkspaceError, match="must not start"):
+        manager.prepare(_job(repository={"url": "https://example.invalid/repo", "base_ref": "--detach"}))
+
+
 def test_workspace_escape_is_rejected(tmp_path):
     manager = WorkspaceManager(tmp_path)
     with pytest.raises(WorkspaceError):

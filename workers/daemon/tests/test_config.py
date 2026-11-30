@@ -122,6 +122,27 @@ def test_missing_explicit_config_is_an_error(tmp_path):
         load_config(tmp_path / "nope.json", environ={})
 
 
+def test_labels_must_be_an_object(tmp_path):
+    with pytest.raises(ConfigError, match="labels must be an object"):
+        load_config(
+            None,
+            overrides={"hub_url": "https://hub.example", "labels": ["a", "b"]},
+            environ={"SUPNUM_WORKER_DATA_DIR": str(tmp_path)},
+        )
+
+
+def test_label_scalars_are_normalised(tmp_path):
+    config = load_config(
+        None,
+        overrides={
+            "hub_url": "https://hub.example",
+            "labels": {"gpu": False, "zone": 2, "owner": "team-b"},
+        },
+        environ={"SUPNUM_WORKER_DATA_DIR": str(tmp_path)},
+    )
+    assert config.labels == {"gpu": "false", "zone": "2", "owner": "team-b"}
+
+
 def test_require_hub_false_allows_unenrolled_doctor(tmp_path):
     config = load_config(
         None,

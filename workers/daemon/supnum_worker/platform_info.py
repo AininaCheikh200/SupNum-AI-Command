@@ -168,13 +168,18 @@ def _linux_meminfo() -> Dict[str, int]:
     return values
 
 
-def _macos_available_memory_mb() -> Optional[int]:
-    code, out, _ = _run(["vm_stat"], timeout=3)
-    if code != 0:
-        return None
+def _parse_vm_stat(output: str) -> Optional[int]:
+    """Return available memory in MB from macOS ``vm_stat`` output.
+
+    Apple Silicon uses 16 KiB pages, so the page size must be read from the
+    header instead of hard-coding 4 KiB.
+    """
     page_size = 4096
+    header = re.search(r"page size of (\d+) bytes", output)
+    if header:
+        page_size = int(header.group(1))
     pages: Dict[str, int] = {}
-    for line in out.splitlines():
+    for line in output.splitlines():
         match = re.match(r"([^:]+):\s+(\d+)", line)
         if match:
             pages[match.group(1).strip()] = int(match.group(2))
@@ -182,8 +187,16 @@ def _macos_available_memory_mb() -> Optional[int]:
         pages.get("Pages free", 0)
         + pages.get("Pages inactive", 0)
         + pages.get("Pages speculative", 0)
+        + pages.get("Pages purgeable", 0)
     )
     return int(usable * page_size / (1024 * 1024)) if usable else None
+
+
+def _macos_available_memory_mb() -> Optional[int]:
+    code, out, _ = _run(["vm_stat"], timeout=3)
+    if code != 0:
+        return None
+    return _parse_vm_stat(out)
 
 
 def cpu_percent(sample_seconds: float = 0.2) -> Optional[float]:

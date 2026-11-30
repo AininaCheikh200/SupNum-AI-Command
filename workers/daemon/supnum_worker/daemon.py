@@ -302,6 +302,9 @@ class WorkerDaemon:
                 if self._hub_paused:
                     self._stop.wait(2.0)
                     continue
+                # Retry buffered results even when no new job arrives; otherwise a
+                # transient completion failure would wait for the next job or shutdown.
+                self._flush_outbox()
                 self._poll_once()
                 if self._current is not None:
                     self._stop.wait(0.2)
@@ -603,8 +606,17 @@ class WorkerDaemon:
                 self.logger.debug("Progress update failed: %s", redact(exc))
 
         outcome = None
+        pending_failure: Optional[OutboxItem] = None
         try:
             outcome = self.executor.execute(job, token, progress, capabilities=self.capabilities)
+            if (
+                outcome is not None
+                and outcome.result.status != "cancelled"
+                and not token.is_cancelled()
+            ):
+                # Persist the result before clearing the in-flight marker, so a
+                # crash cannot lose evidence that was already produced.
+                self.outbox.enqueue(self._completion_item(job, lease, outcome))
         except Exception as exc:  # executor should catch; this is a final safety net
             self.logger.exception("Job %s crashed the executor", job.job_id)
             self._summary.jobs_executed += 1
@@ -614,7 +626,8 @@ class WorkerDaemon:
                 message=redact(f"{type(exc).__name__}: {exc}"),
                 retryable=True,
             )
-            self._buffer_failure(job, lease, failure)
+            pending_failure = self._failure_item(job, lease, failure)
+            self.outbox.enqueue(pending_failure)
         finally:
             with self._current_lock:
                 self._current = None
@@ -622,7 +635,10 @@ class WorkerDaemon:
             self.state.set_current_job(None)
 
         if outcome is None:
-            self._flush_outbox()
+            if pending_failure is not None:
+                self._deliver_item(pending_failure)
+            else:
+                self._flush_outbox()
             return
 
         self._summary.jobs_executed += 1
@@ -644,26 +660,28 @@ class WorkerDaemon:
                     self.logger.warning("Cancel acknowledgement failed: %s", redact(exc))
             return
 
-        item = OutboxItem(
+        item = self._completion_item(job, lease, outcome)
+        self._deliver_item(item)
+
+    @staticmethod
+    def _completion_item(job: Job, lease: Lease, outcome: Any) -> OutboxItem:
+        return OutboxItem(
             kind="complete",
             job_id=job.job_id,
             lease_token=lease.token,
             idempotency_key=job.idempotency_key,
             payload=outcome.result.to_wire(),
         )
-        self.outbox.enqueue(item)
-        self._deliver_item(item)
 
-    def _buffer_failure(self, job: Job, lease: Lease, failure: FailureReport) -> None:
-        item = OutboxItem(
+    @staticmethod
+    def _failure_item(job: Job, lease: Lease, failure: FailureReport) -> OutboxItem:
+        return OutboxItem(
             kind="fail",
             job_id=job.job_id,
             lease_token=lease.token,
             idempotency_key=job.idempotency_key,
             payload=failure.to_wire(),
         )
-        self.outbox.enqueue(item)
-        self._deliver_item(item)
 
     def _persist_current_job(self, current: Dict[str, Any]) -> None:
         job: Job = current["job"]

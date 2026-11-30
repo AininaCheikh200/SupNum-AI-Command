@@ -101,6 +101,9 @@ class WorkspaceManager:
         git_available = bool(self.git_binary)
 
         if repo_url:
+            self._validate_git_argument(repo_url, "repository.url")
+            if base_ref:
+                self._validate_git_argument(base_ref, "repository.base_ref")
             if not self.git_binary:
                 raise WorkspaceError(
                     "GIT_UNAVAILABLE",
@@ -359,6 +362,18 @@ class WorkspaceManager:
             ("core.autocrlf", "false"),
         ):
             self._run_git_optional(["-C", str(workdir), "config", key, value], timeout=30)
+
+    @staticmethod
+    def _validate_git_argument(value: str, field_name: str) -> None:
+        """Reject values that git would parse as an option.
+
+        Git accepts options after positional arguments, so a job-supplied
+        ``--upload-pack=...`` or ``--ext-diff`` must never reach the command line.
+        """
+        if value.startswith("-"):
+            raise WorkspaceError("INVALID_GIT_ARGUMENT", f"{field_name} must not start with '-'")
+        if any(char in value for char in "\x00\r\n"):
+            raise WorkspaceError("INVALID_GIT_ARGUMENT", f"{field_name} contains control characters")
 
     def _run_git(self, args: List[str], cwd: str, timeout: float, what: str) -> str:
         code, output = self._run_git_optional(args, timeout=timeout, cwd=cwd)
