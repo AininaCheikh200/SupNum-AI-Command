@@ -1,0 +1,7 @@
+# pnpm workspace layout (PROJECT_SPEC §15).
+# Patterns are directory-based; each matched directory is expected to provide its
+# own package.json as it is adopted. Python services keep their own pinned
+# requirements files and virtual environments instead of a root Python env.
+packages:
+  - 'apps/*'
+  - 'packages/*'

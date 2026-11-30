@@ -1,0 +1,34 @@
+# Enforce LF line endings across the repository (PROJECT_SPEC §4.2).
+# Text files are normalized on check-in; known binary types stay binary.
+* text=auto eol=lf
+
+# Treat common text formats explicitly so eol=lf applies even when a tool or
+# file extension would otherwise be ambiguous.
+*.bat text eol=lf
+*.cmd text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.ps1 text eol=lf
+*.py text eol=lf
+*.sh text eol=lf
+*.toml text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+
+# Images and archives are binary.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tar binary
+*.7z binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.mp4 binary
+*.mov binary
