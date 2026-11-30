@@ -1,4 +1,11 @@
+import { DEFAULT_TIME_ZONE, isValidTimeZone } from "./timezones";
+
 const UNKNOWN = "Unknown";
+
+/** Never let an invalid persisted zone turn every date into "Unknown". */
+function resolveTimeZone(timeZone: string): string {
+  return isValidTimeZone(timeZone) ? timeZone : DEFAULT_TIME_ZONE;
+}
 
 export function formatNumber(value: number | null | undefined, digits = 0): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return UNKNOWN;
@@ -56,7 +63,7 @@ export function formatTimestamp(value: string | null | undefined, timeZone: stri
   if (Number.isNaN(date.getTime())) return UNKNOWN;
   try {
     return new Intl.DateTimeFormat("en-GB", {
-      timeZone,
+      timeZone: resolveTimeZone(timeZone),
       day: "2-digit",
       month: "short",
       year: "numeric",
@@ -76,7 +83,7 @@ export function formatDate(value: string | null | undefined, timeZone: string): 
   if (Number.isNaN(date.getTime())) return UNKNOWN;
   try {
     return new Intl.DateTimeFormat("en-GB", {
-      timeZone,
+      timeZone: resolveTimeZone(timeZone),
       day: "2-digit",
       month: "short",
       year: "numeric",
@@ -93,14 +100,16 @@ export function formatRelative(
   if (!value) return UNKNOWN;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return UNKNOWN;
-  const deltaSeconds = Math.round((date.getTime() - nowMs) / 1000);
-  const future = deltaSeconds > 0;
-  const absolute = Math.abs(deltaSeconds);
+  const deltaMs = date.getTime() - nowMs;
+  const future = deltaMs > 0;
+  const absolute = Math.abs(deltaMs) / 1000;
+  // Boundaries are set at the half-unit mark: 59m30s rounds up to 1h and
+  // 23h30s rounds up to 1d, so 3599s -> 1h and 86399s -> 1d.
   let amount: string;
   if (absolute < 5) amount = "moments";
-  else if (absolute < 60) amount = `${absolute}s`;
-  else if (absolute < 3_600) amount = `${Math.round(absolute / 60)}m`;
-  else if (absolute < 86_400) amount = `${Math.round(absolute / 3_600)}h`;
+  else if (absolute < 59.5) amount = `${Math.round(absolute)}s`;
+  else if (absolute < 3_570) amount = `${Math.round(absolute / 60)}m`;
+  else if (absolute < 84_600) amount = `${Math.round(absolute / 3_600)}h`;
   else amount = `${Math.round(absolute / 86_400)}d`;
   if (amount === "moments") return future ? "in moments" : "moments ago";
   return future ? `in ${amount}` : `${amount} ago`;

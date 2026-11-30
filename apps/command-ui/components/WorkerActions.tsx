@@ -39,6 +39,7 @@ export function WorkerActions({
       refresh();
     } catch (caught) {
       setError(errorMessage(caught));
+      throw caught;
     } finally {
       setBusy(false);
     }

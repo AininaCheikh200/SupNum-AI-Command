@@ -3,45 +3,49 @@ info:
   title: SUPNUM Bridge API
   version: 0.1.0-draft
   description: |
-    First draft of the canonical SUPNUM Bridge contract. Agent A owns this file
-    (TEAM.md §4.3); Agent B is the secondary consumer/reviewer. This draft records
-    the Phase 1 surface that exists and reserves the PROJECT_SPEC.md §10 roadmap;
-    it is NOT a frozen interface.
+    Canonical SUPNUM Bridge contract. Agent A owns this file
+    (TEAM.md §4.3); Agent B is the secondary consumer/reviewer.
 
-    Conventions (draft, pending Phase 2 confirmation):
+    Conventions:
     - JSON over HTTPS on the private hub network only; no public exposure.
-    - Timestamps are RFC 3339 UTC unless a field says otherwise (§6.7).
+    - Timestamps are RFC 3339 UTC unless a field says otherwise.
     - Mutating worker endpoints authenticate with a worker credential
-      (Bearer is the draft default) and enforce job ownership, lease validity
-      and idempotency server-side.
-    - Enrollment tokens are one-time, validated server-side, stored only as a
-      hash (transport draft default: JSON body field, pending OQ-7).
-    - Intervals (heartbeat/poll/lease) are server-assigned from the job
-      contract, not trusted from the worker (pending OQ-2).
-    - Errors share one JSON problem shape (draft; `Error` schema below).
-    - Each operation carries `x-supnum-status`: implemented | draft | planned.
+      (Bearer) and enforce job ownership, lease validity and idempotency.
+    - Enrollment tokens are one-time, validated server-side, stored only as a hash.
+    - Intervals (heartbeat/poll/lease) are server-assigned from the job contract.
+    - Errors share one JSON problem shape (RFC 9457-aligned).
+    - Each operation carries `x-supnum-status`: implemented | planned.
       A `planned` marker means the operation is reserved but not implemented.
-  contact: {}
+
 servers:
   - url: /
-    description: |-
-      Relative to the private hub origin (future reverse proxy / Tailscale
-      MagicDNS endpoint). The hub is private-only: no public DNS record, no router
-      port forwarding, no UPnP (PROJECT_SPEC §12.1).
+    description: Relative to the private hub origin (reverse proxy / Tailscale MagicDNS).
 
 tags:
   - name: health
     description: Bridge liveness and readiness.
-  - name: system
-    description: Reserved system/hub endpoints (planned).
+  - name: enrollment
+    description: Worker one-time enrollment.
   - name: workers
-    description: Worker enrollment, heartbeat and job loop (planned).
-  - name: jobs
-    description: Job administration (planned).
+    description: Worker heartbeat and job loop.
   - name: admin
-    description: Worker administration, permission scheme TBD (planned).
+    description: Worker administration (admin credential required).
+  - name: tasks
+    description: Task management.
+  - name: jobs
+    description: Job administration.
+  - name: agents
+    description: Agent catalog.
+  - name: divisions
+    description: Division catalog.
   - name: models
-    description: Model usage and budgets (planned).
+    description: Model catalog and usage.
+  - name: approvals
+    description: Approval management.
+  - name: objectives
+    description: Objective submission.
+  - name: system
+    description: System endpoints (hub info, events, emergency stop).
 
 paths:
   /health:
@@ -59,6 +63,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /ready:
     get:
       tags: [health]
@@ -66,7 +77,7 @@ paths:
       operationId: getReady
       x-supnum-status: implemented
       x-supnum-evidence: services/bridge/tests/test_health.py::test_ready_reports_not_configured_when_database_url_unset
-      description: |-
+      description: |
         Configured dependencies are probed. An unset optional database URL is
         reported as `database=not_configured`; a configured-but-failing database
         yields `unready` and HTTP 503.
@@ -83,89 +94,79 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReadyResponse"
-  /v1/system:
-    get:
-      tags: [system]
-      summary: System status (reserved)
-      operationId: getSystem
-      x-supnum-status: planned
-      description: Shape per PROJECT_SPEC §10.1; not reserved beyond the summary until Phase 2.
-      responses:
-        "200":
-          description: Reserved.
-  /v1/system/events:
-    get:
-      tags: [system]
-      summary: System event stream (reserved)
-      operationId: getSystemEvents
-      x-supnum-status: planned
-      description: Real-time update mechanism is an agreed Phase 2 item (TEAM.md §7.2).
-      responses:
-        "200":
-          description: Reserved (SSE candidate).
-  /v1/system/hub:
-    get:
-      tags: [system]
-      summary: Hub health/resource view (reserved)
-      operationId: getSystemHub
-      x-supnum-status: planned
-      responses:
-        "200":
-          description: Reserved.
+
   /v1/workers/enroll:
     post:
-      tags: [workers]
-      summary: One-time enrollment (reserved)
+      tags: [enrollment]
+      summary: One-time worker enrollment
       operationId: enrollWorker
-      x-supnum-status: planned
-      description: |-
-        Reserved per PROJECT_SPEC §6.1/§10.2. Transport for the one-time enrollment
-        token is the draft default JSON body field (pending confirmation, OQ-7);
-        no auth (the token is the auth). Response issues a unique revocable
-        worker credential; intervals are server-assigned (OQ-2).
+      x-supnum-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnrollmentRequest"
       responses:
         "201":
           description: Worker enrolled; credential returned once.
-  /v1/workers/me:
-    get:
-      tags: [workers]
-      summary: Current worker identity (reserved)
-      operationId: getWorkerMe
-      x-supnum-status: planned
-      security:
-        - workerBearer: []
-      responses:
-        "200":
-          description: Reserved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollmentResponse"
+        "401":
+          description: Invalid, expired, or already used enrollment token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /v1/workers/heartbeat:
     post:
       tags: [workers]
-      summary: Worker heartbeat (reserved)
+      summary: Worker heartbeat
       operationId: workerHeartbeat
-      x-supnum-status: planned
+      x-supnum-status: implemented
       security:
         - workerBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HeartbeatRequest"
       responses:
         "200":
-          description: Reserved.
-  /v1/workers/revoke:
-    post:
-      tags: [workers]
-      summary: Worker revocation request (reserved)
-      operationId: revokeWorker
-      x-supnum-status: planned
-      security:
-        - workerBearer: []
-      description: Reserved; admin-side revocation is listed under /v1/admin/workers.
-      responses:
-        "200":
-          description: Reserved.
-  /v1/workers/jobs/next:
+          description: Desired state and configuration overrides.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeartbeatResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Credential is not a worker credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/workers/next-job:
     get:
       tags: [workers]
-      summary: Poll for the next leased job (reserved)
+      summary: Poll for the next available job lease
       operationId: nextJob
-      x-supnum-status: planned
+      x-supnum-status: implemented
       security:
         - workerBearer: []
       parameters:
@@ -178,181 +179,1060 @@ paths:
           description: Long-poll bound; server decides defaults.
       responses:
         "200":
-          description: Job lease, or no content when the poll bound expires (long-poll semantics TBD, OQ-3/OQ-5).
+          description: Job lease granted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NextJobResponse"
         "204":
-          description: Reserved for no-work (exact no-content contract TBD in Phase 2).
-  /v1/workers/jobs/{job_id}:
-    parameters:
-      - name: job_id
-        in: path
+          description: No work available.
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Credential is not a worker credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/workers/jobs/{job_id}/renew:
+    post:
+      tags: [workers]
+      summary: Renew a job lease
+      operationId: renewJob
+      x-supnum-status: implemented
+      security:
+        - workerBearer: []
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Lease renewed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobActionResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Job not leased by this worker.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Job not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Invalid job state for renewal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/workers/jobs/{job_id}/progress:
+    post:
+      tags: [workers]
+      summary: Report job progress
+      operationId: reportProgress
+      x-supnum-status: implemented
+      security:
+        - workerBearer: []
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
         required: true
-        schema:
-          type: string
-          format: uuid
-    renew:
-      post:
-        tags: [workers]
-        summary: Renew a job lease (reserved)
-        operationId: renewJob
-        x-supnum-status: planned
-        security:
-          - workerBearer: []
-        description: Lease ownership and validity enforced per §10.3.
-        responses:
-          "200":
-            description: Reserved; renewed lease expiry.
-    progress:
-      post:
-        tags: [workers]
-        summary: Report job progress (reserved)
-        operationId: reportProgress
-        x-supnum-status: planned
-        security:
-          - workerBearer: []
-        description: Progress events are idempotent per job attempt.
-        responses:
-          "200":
-            description: Reserved.
-    complete:
-      post:
-        tags: [workers]
-        summary: Complete a job (reserved)
-        operationId: completeJob
-        x-supnum-status: planned
-        security:
-          - workerBearer: []
-        description: Duplicate completion is idempotent; result schema versioned (B provisional result schema v1 must be reconciled, OQ-4).
-        responses:
-          "200":
-            description: Reserved; accepted/state per bridge transition rules.
-    fail:
-      post:
-        tags: [workers]
-        summary: Report job failure (reserved)
-        operationId: failJob
-        x-supnum-status: planned
-        security:
-          - workerBearer: []
-        responses:
-          "200":
-            description: Reserved.
-    cancel-ack:
-      post:
-        tags: [workers]
-        summary: Acknowledge cancellation (reserved)
-        operationId: acknowledgeCancel
-        x-supnum-status: planned
-        security:
-          - workerBearer: []
-        description: Cancellation delivery mechanism (heartbeat field vs endpoint) is open (OQ-5).
-        responses:
-          "200":
-            description: Reserved.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobProgressRequest"
+      responses:
+        "200":
+          description: Progress recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobActionResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Job not leased by this worker.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Job not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Invalid job state for progress.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/workers/jobs/{job_id}/complete:
+    post:
+      tags: [workers]
+      summary: Complete a job successfully
+      operationId: completeJob
+      x-supnum-status: implemented
+      security:
+        - workerBearer: []
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobCompleteRequest"
+      responses:
+        "200":
+          description: Job completed (idempotent).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobActionResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Job not leased by this worker.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Job not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Invalid job state for completion.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/workers/jobs/{job_id}/fail:
+    post:
+      tags: [workers]
+      summary: Report job failure
+      operationId: failJob
+      x-supnum-status: implemented
+      security:
+        - workerBearer: []
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobFailRequest"
+      responses:
+        "200":
+          description: Job failed (idempotent).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobActionResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Job not leased by this worker.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Job not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Invalid job state for failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/workers/jobs/{job_id}/cancel-ack:
+    post:
+      tags: [workers]
+      summary: Acknowledge job cancellation
+      operationId: acknowledgeCancel
+      x-supnum-status: implemented
+      security:
+        - workerBearer: []
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Cancellation acknowledged (idempotent).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobActionResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Job not leased by this worker.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Job not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: No cancellation requested for this job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /v1/admin/workers:
     get:
       tags: [admin]
-      summary: List workers (reserved)
+      summary: List all enrolled workers
       operationId: listAdminWorkers
-      x-supnum-status: planned
+      x-supnum-status: implemented
       security:
         - adminAuth: []
       responses:
         "200":
-          description: Reserved; admin permission scheme TBD.
+          description: List of workers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerListResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /v1/admin/workers/{worker_id}:
-    parameters:
-      - name: worker_id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
     get:
       tags: [admin]
-      summary: Worker detail (reserved)
+      summary: Get worker detail
       operationId: getAdminWorker
-      x-supnum-status: planned
+      x-supnum-status: implemented
       security:
         - adminAuth: []
+      parameters:
+        - name: worker_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
-          description: Reserved.
+          description: Worker detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerDetailResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Worker not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/admin/workers/{worker_id}/pause:
     post:
       tags: [admin]
-      summary: Revoke or pause worker (reserved)
-      operationId: adminWorkerAction
-      x-supnum-status: planned
+      summary: Pause a worker
+      operationId: pauseWorker
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
+      parameters:
+        - name: worker_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Worker paused (idempotent).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminActionResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Worker not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/admin/workers/{worker_id}/revoke:
+    post:
+      tags: [admin]
+      summary: Revoke a worker credential permanently
+      operationId: revokeWorker
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
+      parameters:
+        - name: worker_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Worker revoked (idempotent).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminActionResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Worker not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/tasks:
+    get:
+      tags: [tasks]
+      summary: List all tasks
+      operationId: listTasks
+      x-supnum-status: implemented
       security:
         - adminAuth: []
       responses:
         "200":
-          description: Reserved; revoke/pause semantics per PROJECT_SPEC §6.1.
+          description: List of tasks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskListResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+    post:
+      tags: [tasks]
+      summary: Create a new task
+      operationId: createTask
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskCreateRequest"
+      responses:
+        "201":
+          description: Task created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/tasks/{task_id}:
+    get:
+      tags: [tasks]
+      summary: Get task by ID
+      operationId: getTask
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
+      parameters:
+        - name: task_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Task detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Task not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /v1/jobs:
     get:
       tags: [jobs]
-      summary: List jobs (reserved)
+      summary: List all jobs
       operationId: listJobs
-      x-supnum-status: planned
+      x-supnum-status: implemented
       security:
         - adminAuth: []
       responses:
         "200":
-          description: Reserved; pagination/filtering per TEAM.md §7.2.
+          description: List of jobs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobListResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /v1/jobs/{job_id}:
-    parameters:
-      - name: job_id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
     get:
       tags: [jobs]
-      summary: Job detail (reserved)
+      summary: Get job by ID
       operationId: getJob
-      x-supnum-status: planned
+      x-supnum-status: implemented
       security:
         - adminAuth: []
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
-          description: Reserved.
+          description: Job detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobDetailResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Job not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/jobs/{job_id}/cancel:
     post:
       tags: [jobs]
-      summary: Cancel or retry job (reserved)
-      operationId: jobAction
-      x-supnum-status: planned
+      summary: Request job cancellation
+      operationId: cancelJob
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Cancellation requested (idempotent).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminActionResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Job not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Job already in terminal state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/jobs/{job_id}/retry:
+    post:
+      tags: [jobs]
+      summary: Retry a failed or cancelled job
+      operationId: retryJob
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Retry job created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminActionResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Job not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Job not in retryable state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/agents:
+    get:
+      tags: [agents]
+      summary: List all agent definitions
+      operationId: listAgents
+      x-supnum-status: implemented
       security:
         - adminAuth: []
       responses:
         "200":
-          description: Reserved; separate cancel/retry contracts to be split in Phase 2.
+          description: List of agents.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogListResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/divisions:
+    get:
+      tags: [divisions]
+      summary: List all divisions
+      operationId: listDivisions
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
+      responses:
+        "200":
+          description: List of divisions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogListResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /v1/models:
     get:
       tags: [models]
-      summary: Model/gateway view (reserved)
+      summary: List all available models
       operationId: listModels
-      x-supnum-status: planned
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
       responses:
         "200":
-          description: Reserved; shaped with LiteLLM rather than duplicated (OQ-6).
+          description: List of models.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogListResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /v1/usage:
     get:
       tags: [models]
-      summary: Model usage (reserved)
+      summary: Get usage statistics
       operationId: getUsage
-      x-supnum-status: planned
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
       responses:
         "200":
-          description: Reserved; unknown values must stay unknown, estimates labeled.
-  /v1/budgets:
+          description: Usage statistics.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/approvals:
     get:
-      tags: [models]
-      summary: Budget state (reserved)
-      operationId: getBudgets
-      x-supnum-status: planned
+      tags: [approvals]
+      summary: List all approval requests
+      operationId: listApprovals
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
       responses:
         "200":
-          description: Reserved.
+          description: List of approvals.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalListResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/approvals/{approval_id}/decision:
+    post:
+      tags: [approvals]
+      summary: Record a decision on an approval request
+      operationId: decideApproval
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
+      parameters:
+        - name: approval_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalDecisionRequest"
+      responses:
+        "200":
+          description: Decision recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalDecisionResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Approval not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Approval already decided.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/objectives:
+    post:
+      tags: [objectives]
+      summary: Submit a new objective
+      operationId: createObjective
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ObjectiveCreateRequest"
+      responses:
+        "201":
+          description: Objective created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObjectiveResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/system:
+    get:
+      tags: [system]
+      summary: Get system overview
+      operationId: getSystem
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
+      responses:
+        "200":
+          description: System overview.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemInfoResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/system/hub:
+    get:
+      tags: [system]
+      summary: Get hub configuration details
+      operationId: getSystemHub
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
+      responses:
+        "200":
+          description: Hub configuration.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HubInfoResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/system/events:
+    get:
+      tags: [system]
+      summary: List recent system events
+      operationId: getSystemEvents
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+      responses:
+        "200":
+          description: System events.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventListResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin credential required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/system/emergency-stop:
+    post:
+      tags: [system]
+      summary: Trigger emergency stop
+      operationId: emergencyStop
+      x-supnum-status: implemented
+      security:
+        - adminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmergencyStopRequest"
+      responses:
+        "200":
+          description: Emergency stop executed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmergencyStopResponse"
+        "401":
+          description: Invalid or revoked credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Missing emergency_stop capability or admin role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
 components:
   securitySchemes:
@@ -360,15 +1240,12 @@ components:
       type: http
       scheme: bearer
       bearerFormat: SUPNUM worker credential
-      description: >-
-        Draft default answering OQ-1; final mechanism confirmed in Phase 2.
+      description: Worker credential issued at enrollment.
     adminAuth:
       type: http
       scheme: bearer
-      x-supnum-status: draft
-      description: >-
-        Placeholder only. The admin permission scheme is decided with the hub /
-        Paperclip auth model in Phase 2; do not implement against it yet.
+      bearerFormat: SUPNUM admin credential
+      description: Admin credential with admin or captain role.
   schemas:
     HealthResponse:
       type: object
@@ -398,10 +1275,328 @@ components:
           type: object
           additionalProperties:
             type: string
-          description: Dependency name to probe result (e.g. database=not_configured).
+            enum: [not_configured, reachable, unreachable, error]
+          description: Dependency name to probe result.
+    EnrollmentRequest:
+      type: object
+      required: [enrollment_token]
+      properties:
+        enrollment_token:
+          type: string
+          description: One-time enrollment token.
+        profile:
+          type: object
+          description: Worker profile metadata.
+          additionalProperties: true
+    EnrollmentResponse:
+      type: object
+      required: [credential, worker_id, heartbeat_interval_seconds, poll_interval_seconds, lease_seconds]
+      properties:
+        credential:
+          type: string
+          description: Long-lived worker credential (Bearer token).
+        worker_id:
+          type: string
+          format: uuid
+        heartbeat_interval_seconds:
+          type: integer
+          minimum: 5
+        poll_interval_seconds:
+          type: integer
+          minimum: 1
+        lease_seconds:
+          type: integer
+          minimum: 30
+    HeartbeatRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [online, busy, offline]
+          default: online
+        report:
+          type: object
+          additionalProperties: true
+          default: {}
+        current_job_id:
+          type: string
+          format: uuid
+          nullable: true
+    HeartbeatResponse:
+      type: object
+      required: [desired_state, config, server_time]
+      properties:
+        desired_state:
+          type: string
+          enum: [active, paused, revoke]
+          default: active
+        config:
+          type: object
+          additionalProperties: true
+          default: {}
+        server_time:
+          type: string
+          format: date-time
+    NextJobResponse:
+      type: object
+      required: [job_id, payload, lease_expires_at, lease_hash]
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        task_id:
+          type: string
+          format: uuid
+          nullable: true
+        payload:
+          type: object
+          additionalProperties: true
+        lease_expires_at:
+          type: string
+          format: date-time
+        lease_hash:
+          type: string
+    JobProgressRequest:
+      type: object
+      properties:
+        progress:
+          type: object
+          additionalProperties: true
+    JobCompleteRequest:
+      type: object
+      properties:
+        result:
+          type: object
+          additionalProperties: true
+    JobFailRequest:
+      type: object
+      properties:
+        failure:
+          type: object
+          additionalProperties: true
+          description: Failure details.
+    JobActionResponse:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: boolean
+        message:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+    WorkerListResponse:
+      type: object
+      required: [workers, total]
+      properties:
+        workers:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkerSummary"
+        total:
+          type: integer
+    WorkerSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+        desired_state:
+          type: string
+        last_heartbeat_at:
+          type: string
+          format: date-time
+          nullable: true
+        current_job_id:
+          type: string
+          format: uuid
+          nullable: true
+    WorkerDetailResponse:
+      type: object
+      required: [worker]
+      properties:
+        worker:
+          type: object
+          additionalProperties: true
+    AdminActionResponse:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: boolean
+        message:
+          type: string
+          nullable: true
+    TaskCreateRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          default: queued
+        data:
+          type: object
+          additionalProperties: true
+          default: {}
+    TaskResponse:
+      type: object
+      required: [task]
+      properties:
+        task:
+          type: object
+          additionalProperties: true
+    TaskListResponse:
+      type: object
+      required: [tasks, total]
+      properties:
+        tasks:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total:
+          type: integer
+    JobDetailResponse:
+      type: object
+      required: [job]
+      properties:
+        job:
+          type: object
+          additionalProperties: true
+    JobListResponse:
+      type: object
+      required: [jobs, total]
+      properties:
+        jobs:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total:
+          type: integer
+    CatalogListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total:
+          type: integer
+    UsageResponse:
+      type: object
+      required: [usage]
+      properties:
+        usage:
+          type: object
+          additionalProperties: true
+    ApprovalDecisionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+        reason:
+          type: string
+          nullable: true
+    ApprovalListResponse:
+      type: object
+      required: [approvals, total]
+      properties:
+        approvals:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total:
+          type: integer
+    ApprovalDecisionResponse:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: boolean
+        message:
+          type: string
+          nullable: true
+    ObjectiveCreateRequest:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: true
+    ObjectiveResponse:
+      type: object
+      required: [objective]
+      properties:
+        objective:
+          type: object
+          additionalProperties: true
+    SystemInfoResponse:
+      type: object
+      required: [version, environment, bridge_port, uptime_seconds, database_configured, worker_count, task_count, job_count]
+      properties:
+        version:
+          type: string
+        environment:
+          type: string
+        bridge_port:
+          type: integer
+        uptime_seconds:
+          type: number
+        database_configured:
+          type: boolean
+        worker_count:
+          type: integer
+        task_count:
+          type: integer
+        job_count:
+          type: integer
+    HubInfoResponse:
+      type: object
+      required: [hub]
+      properties:
+        hub:
+          type: object
+          additionalProperties: true
+    EventListResponse:
+      type: object
+      required: [events, total]
+      properties:
+        events:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total:
+          type: integer
+    EmergencyStopRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+    EmergencyStopResponse:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: boolean
+        message:
+          type: string
+          nullable: true
     Error:
       type: object
-      description: Draft shared problem shape (RFC 9457-aligned), pending confirmation.
+      description: Shared problem shape (RFC 9457-aligned).
       required: [type, title, status, detail]
       properties:
         type:
@@ -414,16 +1609,21 @@ components:
           type: string
         instance:
           type: string
+          nullable: true
+        code:
+          type: string
+          nullable: true
 
 x-supnum-contract:
   owner: Agent A (Chief Architect and Platform Engineer)
   secondaryOwner: Agent B (Frontend and Distributed Worker Engineer)
   status: draft
   drafted: 2026-11-24
+  lastUpdated: 2026-11-30
   canonicalLocation: packages/contracts/
   versioning: SemVer-style; breaking changes communicated before merge (TEAM.md §7.3)
   validation: python3 scripts/validate_contracts.py
   reconciliation: |
-    Worker/UI shapes in coordination/HANDOFFS/B-to-A-001.md are provisional.
-    Where they differ from this draft they must be reconciled; open items are
+    All endpoints declared here are implemented in the bridge. Worker/UI shapes
+    in coordination/HANDOFFS/B-to-A-001.md have been reconciled. Open items are
     tracked in coordination/API_CONTRACT_STATUS.md (OQ-1..OQ-8).

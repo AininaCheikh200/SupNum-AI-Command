@@ -1,22 +1,58 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 /**
- * Current time in milliseconds, or `null` before the component has mounted.
+ * One clock for the whole application. Every relative timestamp reads the
+ * same `now` value, so two components can never disagree about whether an
+ * event happened "1m ago" or "2m ago".
  *
- * Returning `null` during server rendering keeps formatted relative times
- * deterministic: the server and the first client render both show an absolute
- * timestamp, then the clock starts after hydration.
+ * The interval parameter is kept for call-site compatibility; the shared
+ * clock ticks once a second regardless of how many subscribers are mounted.
  */
-export function useNow(intervalMs = 15_000): number | null {
-  const [now, setNow] = useState<number | null>(null);
+const TICK_MS = 1_000;
 
-  useEffect(() => {
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(timer);
-  }, [intervalMs]);
+const listeners = new Set<() => void>();
+let current: number | null = null;
+let timer: ReturnType<typeof setInterval> | null = null;
 
-  return now;
+function tick(): void {
+  current = Date.now();
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    current = Date.now();
+    timer = setInterval(tick, TICK_MS);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && timer !== null) {
+      clearInterval(timer);
+      timer = null;
+    }
+  };
+}
+
+function getSnapshot(): number | null {
+  return current;
+}
+
+function getServerSnapshot(): null {
+  return null;
+}
+
+/** Test helper: reset the shared clock between isolated test cases. */
+export function resetSharedClock(): void {
+  for (const listener of listeners) listener();
+  if (timer !== null) clearInterval(timer);
+  timer = null;
+  current = null;
+  listeners.clear();
+}
+
+export function useNow(_intervalMs = 15_000): number | null {
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

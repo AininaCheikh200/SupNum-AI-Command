@@ -12,7 +12,7 @@ export function TimeAgo({
   fallback?: string;
 }) {
   const { timeZone } = useTimezone();
-  const now = useNow(15_000);
+  const now = useNow();
   if (!value) return <span className="unknown">{fallback}</span>;
   const absolute = formatTimestamp(value, timeZone);
   return (

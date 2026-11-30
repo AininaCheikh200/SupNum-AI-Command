@@ -15,7 +15,7 @@ import os
 import platform
 import stat
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -203,6 +203,47 @@ class CredentialStore:
         except CredentialError:
             pass
         return redactor
+
+    def is_expired(self) -> bool:
+        """Return True if the stored credential has expired."""
+        try:
+            creds = self.load()
+            if creds.credential_expires_at is None:
+                return False
+            expires = datetime.fromisoformat(creds.credential_expires_at.replace("Z", "+00:00"))
+            return datetime.now(timezone.utc) >= expires
+        except CredentialError:
+            return True  # Treat missing/unreadable as expired
+
+    def expires_soon(self, within: timedelta = timedelta(hours=24)) -> bool:
+        """Return True if the credential expires within the given window."""
+        try:
+            creds = self.load()
+            if creds.credential_expires_at is None:
+                return False
+            expires = datetime.fromisoformat(creds.credential_expires_at.replace("Z", "+00:00"))
+            return datetime.now(timezone.utc) + within >= expires
+        except CredentialError:
+            return False
+
+    def get_expiry_info(self) -> dict:
+        """Return expiry information for logging/status."""
+        try:
+            creds = self.load()
+            if creds.credential_expires_at is None:
+                return {"configured": False}
+            expires = datetime.fromisoformat(creds.credential_expires_at.replace("Z", "+00:00"))
+            now = datetime.now(timezone.utc)
+            remaining = expires - now
+            return {
+                "configured": True,
+                "expires_at": creds.credential_expires_at,
+                "remaining_seconds": int(remaining.total_seconds()),
+                "is_expired": remaining <= timedelta(0),
+                "expires_soon_24h": remaining <= timedelta(hours=24),
+            }
+        except CredentialError:
+            return {"configured": False, "error": "credential file missing or unreadable"}
 
     def _atomic_write(self, data: bytes) -> None:
         tmp = self.path.with_suffix(".tmp")
