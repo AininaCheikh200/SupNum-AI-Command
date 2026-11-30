@@ -1,0 +1,429 @@
+openapi: 3.0.3
+info:
+  title: SUPNUM Bridge API
+  version: 0.1.0-draft
+  description: |
+    First draft of the canonical SUPNUM Bridge contract. Agent A owns this file
+    (TEAM.md §4.3); Agent B is the secondary consumer/reviewer. This draft records
+    the Phase 1 surface that exists and reserves the PROJECT_SPEC.md §10 roadmap;
+    it is NOT a frozen interface.
+
+    Conventions (draft, pending Phase 2 confirmation):
+    - JSON over HTTPS on the private hub network only; no public exposure.
+    - Timestamps are RFC 3339 UTC unless a field says otherwise (§6.7).
+    - Mutating worker endpoints authenticate with a worker credential
+      (Bearer is the draft default) and enforce job ownership, lease validity
+      and idempotency server-side.
+    - Enrollment tokens are one-time, validated server-side, stored only as a
+      hash (transport draft default: JSON body field, pending OQ-7).
+    - Intervals (heartbeat/poll/lease) are server-assigned from the job
+      contract, not trusted from the worker (pending OQ-2).
+    - Errors share one JSON problem shape (draft; `Error` schema below).
+    - Each operation carries `x-supnum-status`: implemented | draft | planned.
+      A `planned` marker means the operation is reserved but not implemented.
+  contact: {}
+servers:
+  - url: /
+    description: |-
+      Relative to the private hub origin (future reverse proxy / Tailscale
+      MagicDNS endpoint). The hub is private-only: no public DNS record, no router
+      port forwarding, no UPnP (PROJECT_SPEC §12.1).
+
+tags:
+  - name: health
+    description: Bridge liveness and readiness.
+  - name: system
+    description: Reserved system/hub endpoints (planned).
+  - name: workers
+    description: Worker enrollment, heartbeat and job loop (planned).
+  - name: jobs
+    description: Job administration (planned).
+  - name: admin
+    description: Worker administration, permission scheme TBD (planned).
+  - name: models
+    description: Model usage and budgets (planned).
+
+paths:
+  /health:
+    get:
+      tags: [health]
+      summary: Bridge liveness
+      operationId: getHealth
+      x-supnum-status: implemented
+      x-supnum-evidence: services/bridge/tests/test_health.py::test_health_endpoint_reports_ok
+      description: Process is up and serving requests. No dependency checks.
+      responses:
+        "200":
+          description: Liveness confirmed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /ready:
+    get:
+      tags: [health]
+      summary: Bridge readiness
+      operationId: getReady
+      x-supnum-status: implemented
+      x-supnum-evidence: services/bridge/tests/test_health.py::test_ready_reports_not_configured_when_database_url_unset
+      description: |-
+        Configured dependencies are probed. An unset optional database URL is
+        reported as `database=not_configured`; a configured-but-failing database
+        yields `unready` and HTTP 503.
+      responses:
+        "200":
+          description: Ready (including explicitly not-configured optional dependencies).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
+        "503":
+          description: A configured dependency failed its probe.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
+  /v1/system:
+    get:
+      tags: [system]
+      summary: System status (reserved)
+      operationId: getSystem
+      x-supnum-status: planned
+      description: Shape per PROJECT_SPEC §10.1; not reserved beyond the summary until Phase 2.
+      responses:
+        "200":
+          description: Reserved.
+  /v1/system/events:
+    get:
+      tags: [system]
+      summary: System event stream (reserved)
+      operationId: getSystemEvents
+      x-supnum-status: planned
+      description: Real-time update mechanism is an agreed Phase 2 item (TEAM.md §7.2).
+      responses:
+        "200":
+          description: Reserved (SSE candidate).
+  /v1/system/hub:
+    get:
+      tags: [system]
+      summary: Hub health/resource view (reserved)
+      operationId: getSystemHub
+      x-supnum-status: planned
+      responses:
+        "200":
+          description: Reserved.
+  /v1/workers/enroll:
+    post:
+      tags: [workers]
+      summary: One-time enrollment (reserved)
+      operationId: enrollWorker
+      x-supnum-status: planned
+      description: |-
+        Reserved per PROJECT_SPEC §6.1/§10.2. Transport for the one-time enrollment
+        token is the draft default JSON body field (pending confirmation, OQ-7);
+        no auth (the token is the auth). Response issues a unique revocable
+        worker credential; intervals are server-assigned (OQ-2).
+      responses:
+        "201":
+          description: Worker enrolled; credential returned once.
+  /v1/workers/me:
+    get:
+      tags: [workers]
+      summary: Current worker identity (reserved)
+      operationId: getWorkerMe
+      x-supnum-status: planned
+      security:
+        - workerBearer: []
+      responses:
+        "200":
+          description: Reserved.
+  /v1/workers/heartbeat:
+    post:
+      tags: [workers]
+      summary: Worker heartbeat (reserved)
+      operationId: workerHeartbeat
+      x-supnum-status: planned
+      security:
+        - workerBearer: []
+      responses:
+        "200":
+          description: Reserved.
+  /v1/workers/revoke:
+    post:
+      tags: [workers]
+      summary: Worker revocation request (reserved)
+      operationId: revokeWorker
+      x-supnum-status: planned
+      security:
+        - workerBearer: []
+      description: Reserved; admin-side revocation is listed under /v1/admin/workers.
+      responses:
+        "200":
+          description: Reserved.
+  /v1/workers/jobs/next:
+    get:
+      tags: [workers]
+      summary: Poll for the next leased job (reserved)
+      operationId: nextJob
+      x-supnum-status: planned
+      security:
+        - workerBearer: []
+      parameters:
+        - name: timeout_seconds
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+          description: Long-poll bound; server decides defaults.
+      responses:
+        "200":
+          description: Job lease, or no content when the poll bound expires (long-poll semantics TBD, OQ-3/OQ-5).
+        "204":
+          description: Reserved for no-work (exact no-content contract TBD in Phase 2).
+  /v1/workers/jobs/{job_id}:
+    parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    renew:
+      post:
+        tags: [workers]
+        summary: Renew a job lease (reserved)
+        operationId: renewJob
+        x-supnum-status: planned
+        security:
+          - workerBearer: []
+        description: Lease ownership and validity enforced per §10.3.
+        responses:
+          "200":
+            description: Reserved; renewed lease expiry.
+    progress:
+      post:
+        tags: [workers]
+        summary: Report job progress (reserved)
+        operationId: reportProgress
+        x-supnum-status: planned
+        security:
+          - workerBearer: []
+        description: Progress events are idempotent per job attempt.
+        responses:
+          "200":
+            description: Reserved.
+    complete:
+      post:
+        tags: [workers]
+        summary: Complete a job (reserved)
+        operationId: completeJob
+        x-supnum-status: planned
+        security:
+          - workerBearer: []
+        description: Duplicate completion is idempotent; result schema versioned (B provisional result schema v1 must be reconciled, OQ-4).
+        responses:
+          "200":
+            description: Reserved; accepted/state per bridge transition rules.
+    fail:
+      post:
+        tags: [workers]
+        summary: Report job failure (reserved)
+        operationId: failJob
+        x-supnum-status: planned
+        security:
+          - workerBearer: []
+        responses:
+          "200":
+            description: Reserved.
+    cancel-ack:
+      post:
+        tags: [workers]
+        summary: Acknowledge cancellation (reserved)
+        operationId: acknowledgeCancel
+        x-supnum-status: planned
+        security:
+          - workerBearer: []
+        description: Cancellation delivery mechanism (heartbeat field vs endpoint) is open (OQ-5).
+        responses:
+          "200":
+            description: Reserved.
+  /v1/admin/workers:
+    get:
+      tags: [admin]
+      summary: List workers (reserved)
+      operationId: listAdminWorkers
+      x-supnum-status: planned
+      security:
+        - adminAuth: []
+      responses:
+        "200":
+          description: Reserved; admin permission scheme TBD.
+  /v1/admin/workers/{worker_id}:
+    parameters:
+      - name: worker_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [admin]
+      summary: Worker detail (reserved)
+      operationId: getAdminWorker
+      x-supnum-status: planned
+      security:
+        - adminAuth: []
+      responses:
+        "200":
+          description: Reserved.
+    post:
+      tags: [admin]
+      summary: Revoke or pause worker (reserved)
+      operationId: adminWorkerAction
+      x-supnum-status: planned
+      security:
+        - adminAuth: []
+      responses:
+        "200":
+          description: Reserved; revoke/pause semantics per PROJECT_SPEC §6.1.
+  /v1/jobs:
+    get:
+      tags: [jobs]
+      summary: List jobs (reserved)
+      operationId: listJobs
+      x-supnum-status: planned
+      security:
+        - adminAuth: []
+      responses:
+        "200":
+          description: Reserved; pagination/filtering per TEAM.md §7.2.
+  /v1/jobs/{job_id}:
+    parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [jobs]
+      summary: Job detail (reserved)
+      operationId: getJob
+      x-supnum-status: planned
+      security:
+        - adminAuth: []
+      responses:
+        "200":
+          description: Reserved.
+    post:
+      tags: [jobs]
+      summary: Cancel or retry job (reserved)
+      operationId: jobAction
+      x-supnum-status: planned
+      security:
+        - adminAuth: []
+      responses:
+        "200":
+          description: Reserved; separate cancel/retry contracts to be split in Phase 2.
+  /v1/models:
+    get:
+      tags: [models]
+      summary: Model/gateway view (reserved)
+      operationId: listModels
+      x-supnum-status: planned
+      responses:
+        "200":
+          description: Reserved; shaped with LiteLLM rather than duplicated (OQ-6).
+  /v1/usage:
+    get:
+      tags: [models]
+      summary: Model usage (reserved)
+      operationId: getUsage
+      x-supnum-status: planned
+      responses:
+        "200":
+          description: Reserved; unknown values must stay unknown, estimates labeled.
+  /v1/budgets:
+    get:
+      tags: [models]
+      summary: Budget state (reserved)
+      operationId: getBudgets
+      x-supnum-status: planned
+      responses:
+        "200":
+          description: Reserved.
+
+components:
+  securitySchemes:
+    workerBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: SUPNUM worker credential
+      description: >-
+        Draft default answering OQ-1; final mechanism confirmed in Phase 2.
+    adminAuth:
+      type: http
+      scheme: bearer
+      x-supnum-status: draft
+      description: >-
+        Placeholder only. The admin permission scheme is decided with the hub /
+        Paperclip auth model in Phase 2; do not implement against it yet.
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, service, version]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        service:
+          type: string
+          example: supnum-bridge
+        version:
+          type: string
+          example: "0.1.0-draft"
+    ReadyResponse:
+      type: object
+      required: [status, service, version, checks]
+      properties:
+        status:
+          type: string
+          enum: [ready, unready]
+        service:
+          type: string
+        version:
+          type: string
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+          description: Dependency name to probe result (e.g. database=not_configured).
+    Error:
+      type: object
+      description: Draft shared problem shape (RFC 9457-aligned), pending confirmation.
+      required: [type, title, status, detail]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+
+x-supnum-contract:
+  owner: Agent A (Chief Architect and Platform Engineer)
+  secondaryOwner: Agent B (Frontend and Distributed Worker Engineer)
+  status: draft
+  drafted: 2026-11-24
+  canonicalLocation: packages/contracts/
+  versioning: SemVer-style; breaking changes communicated before merge (TEAM.md §7.3)
+  validation: python3 scripts/validate_contracts.py
+  reconciliation: |
+    Worker/UI shapes in coordination/HANDOFFS/B-to-A-001.md are provisional.
+    Where they differ from this draft they must be reconciled; open items are
+    tracked in coordination/API_CONTRACT_STATUS.md (OQ-1..OQ-8).
