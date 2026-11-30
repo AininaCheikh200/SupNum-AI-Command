@@ -80,7 +80,9 @@ Completed:
   - Routes: `/`, `/operations`, `/tasks`, `/tasks/[id]`, `/workers`, `/workers/[id]`, `/agents`,
     `/approvals`, `/models`, `/hub` + bridge/health API routes.
   - `tsc --noEmit` clean; `npm run build` clean; `vitest run` → **20 passed**; Playwright config +
-    smoke suite (`tests/e2e/smoke.spec.ts`) written.
+    smoke suite written; **e2e smoke 3/3 passes locally** against the production build
+    (`npm run build && npm run start`, no bridge) after Chromium install completed and one
+    spec was hardened with browser-level mocks + network-idle wait.
 - Contract reconciliation (this session): compared B's provisional worker/UI paths against
   `packages/contracts/openapi.yaml` `0.1.0-draft` and PROJECT_SPEC.md §10; worker paths align;
   UI read paths align where reserved; extras beyond the draft (tasks/approvals/agents/divisions/
@@ -98,8 +100,7 @@ Completed:
   overwrite.
 
 In progress:
-- Waiting on `npx playwright install chromium` (~60% at last check) then `npm run test:e2e`.
-- Final verification & push of the integration merge and reconciliation commits.
+- Final verification & push of the e2e work, coordination updates and `main` to `origin/main`.
 - B4 installers (none implemented yet), B10 agent-definitions, B11 docs remain TODO; B12 (real
   worker/hub end-to-end) blocked.
 
@@ -107,8 +108,9 @@ Blockers: BLK-B001/BLK-001 (wire shapes: draft published, Phase 2 freeze outstan
 (no Docker/WSL2 on this workstation → live container and hub verification pending), plus A's
 BLK-003 (pnpm), BLK-004 (hub env), BLK-005 (workflows permission) — see BLOCKERS.md.
 
-Latest: `2562d4a` Frontend + worker hardening against the provisional contract (before integration
-merge); reconciliation commits follow on `main`.
+Latest: `34ec57f` test(ui): make e2e smoke deterministic and run against production build;
+`6023430` reconciliation docs; `3e38f96` PR #3 integration merge; `2562d4a` Frontend + worker
+hardening (branch tip before merge).
 
 ## Shared status
 
