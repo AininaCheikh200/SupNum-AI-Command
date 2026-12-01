@@ -125,28 +125,63 @@ Students can get Figma's Education plan free, which raises the MCP limit from
 desktop app; the desktop server requires a Dev/Full seat on a paid/Education
 plan. Writing to canvas requires edit access to the file.
 
-## Open-source tools worth using
+## Open-source tools: license, value, verdict
 
-| Tool | License | Use |
-|---|---|---|
-| Aider | Apache-2.0 | CLI pair-programmer, git-native |
-| OpenHands | MIT | coding agent runtime (already integrated) |
-| LiteLLM | MIT | model gateway (already planned) |
-| Cline / Continue | Apache-2.0 | IDE agents for humans |
-| Playwright | Apache-2.0 | e2e tests (already used) |
-| crawl4ai | Apache-2.0 | research crawler (used for this report) |
-| InstaPy? no | — | — |
-| Mermaid | MIT | diagrams in generated docs |
-| WeasyPrint | BSD-3 | PDF export for reports |
-| shadcn/ui | MIT | accessible React components |
-| Storybook | MIT | component workshop + visual review |
-| Chromatic (free tier) | SaaS | visual regression (optional) |
-| Tailscale | BSD-3 | private networking |
-| Caddy | Apache-2.0 | private TLS reverse proxy |
-| Gitleaks | MIT | secret scanning in CI |
-| Trivy | Apache-2.0 | container vulnerability scan |
-| Ruff | MIT | Python lint/format (used) |
-| Vitest | MIT | unit tests (used) |
+Only adopt what earns its weight during a two-day event.
+
+| Tool | License | Use | Value for SUPNUM | Verdict |
+|---|---|---|---|---|
+| **Aider** | Apache-2.0 | Git-native CLI pair-programmer | Human teams can code faster on the side; not needed in the runtime | Optional, use locally |
+| **OpenHands** | MIT | Coding-agent runtime | **Core**: executes tasks in isolation on workers | **Adopt** (integrated) |
+| **LiteLLM** | MIT | Model gateway, aliases, budgets | **Core**: one API for 5 aliases, virtual keys, spend caps | **Adopt** (planned) |
+| **Cline** | Apache-2.0 | VS Code agent | Good for human devs, not the distributed runtime | Optional, IDE only |
+| **Continue** | Apache-2.0 | IDE agent, local models | Privacy-friendly fallback for devs | Optional, IDE only |
+| **Playwright** | Apache-2.0 | Browser e2e | **Core**: proves the UI works | **Adopt** (configured) |
+| **crawl4ai** | Apache-2.0 | Research crawler | Used to verify provider pricing/limits | **Adopt for research** |
+| **Mermaid** | MIT | Diagrams from text | **Core** for generated reports and architecture docs | **Adopt** (in docs gen) |
+| **WeasyPrint** | BSD-3 | HTML → PDF | Turns the report canvas into a PDF judges can read | **Adopt** (optional dep) |
+| **shadcn/ui** | MIT | Accessible React components | Speeds up a polished UI without inventing a11y | **Adopt selectively** |
+| **Storybook** | MIT | Component workshop | Nice for design review; adds build weight | Optional |
+| **Chromatic** | SaaS (free tier) | Visual regression | Only if you have Storybook + time | Optional |
+| **Tailscale** | BSD-3 | Private mesh VPN | **Core**: workers reach the hub over any network, no public ports | **Adopt** (strongly) |
+| **Caddy** | Apache-2.0 | TLS reverse proxy | Private HTTPS for the UI/bridge on the LAN | **Adopt if TLS needed** |
+| **Gitleaks** | MIT | Secret scanning | Prevents a key leak in a public repo | **Adopt in CI** |
+| **Trivy** | Apache-2.0 | Container scanning | Catches vulnerable base images | **Adopt in CI** |
+| **Ruff** | MIT | Python lint/format | **Core**: already enforcing quality | **Adopt** (in use) |
+| **Vitest** | MIT | Unit tests | **Core**: UI logic tests | **Adopt** (in use) |
+
+Rule of thumb: adopt a tool only if it removes a real risk (security, contract
+drift, recovery) or saves more time than its setup cost. Storybook/Chromatic are
+the first to cut when time is short.
+
+## Does the "Canvas" report generator connect to Canvas?
+
+**No.** `scripts/canvas-docs-generator.py` is an offline document renderer: it
+takes JSON + Jinja2 templates and writes standalone HTML, PDF (WeasyPrint) or
+Markdown with Mermaid diagrams. It does **not** call Canvas LMS, Figma, Notion or
+any cloud service, and needs no account or network.
+
+- **"Canvas" here means a report canvas** (a designed page), not Canvas LMS.
+- Output is a single HTML file — open it in any browser, print to PDF, attach it
+  to a submission, or host it statically.
+- If you do need Canvas LMS, the compatible route is **IMS Common Cartridge**
+  export (`.imscc` zip). That is a separate exporter and is **not implemented**;
+  it is only worth building if the competition explicitly requires Canvas LMS.
+
+## How the router picks a model (speed-aware)
+
+`services/bridge/app/core/model_router.py` is the "model that chooses the model":
+
+1. **Classify** the objective into `planning | code | review | design | docs | general`.
+2. **Map** the task to an alias (`reasoning-strong`, `coding-fast`, ...).
+3. **Choose** the first healthy model in a ranked ladder (free first).
+4. **Learn**: EWMA latency per model; the fastest healthy candidate wins.
+5. **Protect**: failed models enter exponential cooldown (90 s → 30 min).
+6. **Budget**: a daily request cap; over budget it prefers free tiers and says so.
+
+Preview it with `POST /v1/models/route`; inspect health with `GET /v1/models/router`.
+Paperclip invocations with `"model_alias": "auto"` use it automatically, and the
+decision is stored in the job payload and returned in the invoke response.
 
 ## Caveats
 

@@ -56,6 +56,43 @@ def _admin_headers() -> dict[str, str]:
     return {"Authorization": f"Bearer {ADMIN_TOKEN}"}
 
 
+def test_system_overview_feeds_dashboard_shape(client):
+    _worker_id, credential = _enroll(client)
+    client.post(
+        "/v1/workers/heartbeat",
+        json={"status": "online"},
+        headers={"Authorization": f"Bearer {credential}"},
+    )
+    client.post(
+        "/v1/paperclip/invoke",
+        json={"task_id": "task-sys", "objective": "Implement the dashboard feed"},
+        headers=_admin_headers(),
+    )
+    response = client.get("/v1/system", headers=_admin_headers())
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["workers"]["total"] == 1
+    assert body["workers"]["online"] == 1
+    assert body["tasks"]["total"] >= 1
+    assert body["tasks"]["pending_approval"] == 0
+    assert body["project"]["objective"]
+    assert body["updated_at"]
+
+
+def test_paperclip_auto_routes_model(client):
+    _enroll(client)
+    created = client.post(
+        "/v1/paperclip/invoke",
+        json={"task_id": "task-route", "objective": "Review this module for security issues"},
+        headers=_admin_headers(),
+    )
+    assert created.status_code == 202, created.text
+    body = created.json()
+    assert body["model_alias"] == "review-independent"
+    assert body["routing"]["task_type"] == "review"
+    assert body["routing"]["model"]
+
+
 def test_enrollment_token_is_single_use(client):
     _enroll(client)
     response = client.post(

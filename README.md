@@ -49,12 +49,43 @@ services/bridge/              # FastAPI worker/bridge service + tests
 packages/contracts/           # canonical API contract (draft)
 workers/daemon/               # Python worker daemon (129 tests pass)
 apps/command-ui/              # Next.js 16 / React 19 dashboard (21 vitest tests pass)
-packages/agent-definitions/   # Agent B ownership (TODO: Phase 2)
-scripts/                      # repository tooling (contract validation)
+packages/agent-definitions/   # divisions, model aliases, role prompts (+ tests)
+scripts/                      # contract validation, secrets, backups, docs, research
 coordination/                 # shared Agent A / Agent B engineering communication
-tests/                        # integration / security test suites (planned, Phase 2+)
-infra/ docs/                  # infrastructure and documentation packs (planned)
+docs/                         # free models, networking/resilience, reports
 ```
+
+## Run it in 3 commands
+
+```bash
+python scripts/generate_secrets.py          # writes .env + apps/command-ui/.env.local
+docker compose --env-file .env up -d --build # or run uvicorn locally
+# open http://localhost:3000
+```
+
+## Connect workers
+
+See **docs/networking-and-resilience.md** for Tailscale, LAN, hotspot, WSL2 and
+offline step-by-step setups, plus a full outage playbook. Short version:
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port 8787
+python -m supnum_worker enroll --hub http://<hub-ip>:8787 --token <enroll> --allow-insecure-http
+python -m supnum_worker run --data-dir ./data --allow-insecure-http
+```
+
+## Model routing
+
+`services/bridge/app/core/model_router.py` classifies every objective, picks the
+free/cheapest healthy model, learns latency and cools down failures. Preview with
+`POST /v1/models/route`; inspect with `GET /v1/models/router`. Free/trial
+provider research lives in **docs/free-ai-models.md**.
+
+## Reports
+
+`python scripts/canvas-docs-generator.py --template sprint-report --data scripts/sample-sprint-data.json --output report.html`
+writes a self-contained HTML/PDF report with Mermaid diagrams. It is offline and
+does not connect to Canvas LMS.
 
 ## Quick checks (verified locally before commit; repeat anytime)
 

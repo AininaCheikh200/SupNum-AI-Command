@@ -27,7 +27,8 @@ class PaperclipInvocation(BaseModel):
     allowed_tools: list[str] = Field(default_factory=list)
     allowed_network: list[str] = Field(default_factory=list)
     time_limit_seconds: int = Field(default=1800, ge=60, le=7200)
-    model_alias: str = Field(default="coding-fast")
+    model_alias: str = Field(default="auto", description="Alias or 'auto' to let the router decide")
+    task_type: str | None = Field(None, description="planning|code|review|design|docs|general")
     resource_limits: dict | None = Field(None, description="cpu, memory, disk limits")
     required_result_schema: dict | None = Field(None)
     cancellation_behavior: str = Field(default="graceful")
@@ -43,6 +44,8 @@ class PaperclipAdapterResponse(BaseModel):
     job_id: str
     status: str = "queued"
     message: str = "Job queued for worker execution"
+    model_alias: str | None = None
+    routing: dict | None = None
 
 
 class PaperclipResult(BaseModel):
@@ -91,6 +94,19 @@ async def paperclip_invoke(
     if not invocation.objective or not invocation.objective.strip():
         raise ApiProblem(422, "VALIDATION_ERROR", "objective is required")
 
+    # Route the model before persisting: "auto" is resolved to a concrete alias,
+    # and the chosen model is recorded for auditability.
+    from app.core.model_router import get_router
+
+    router = get_router()
+    if invocation.model_alias in (None, "", "auto"):
+        route = router.select(invocation.objective, invocation.task_type)
+        model_alias = route.alias
+        routing = route.to_dict()
+    else:
+        model_alias = invocation.model_alias
+        routing = {"alias": model_alias, "reason": "explicit"}
+
     # Create job record
     job_id = f"job_{secrets.token_hex(12)}"
 
@@ -103,7 +119,8 @@ async def paperclip_invoke(
         "allowed_tools": invocation.allowed_tools,
         "allowed_network": invocation.allowed_network,
         "time_limit_seconds": invocation.time_limit_seconds,
-        "model_alias": invocation.model_alias,
+        "model_alias": model_alias,
+        "routing": routing,
         "resource_limits": invocation.resource_limits,
         "required_result_schema": invocation.required_result_schema,
         "cancellation_behavior": invocation.cancellation_behavior,
@@ -130,6 +147,8 @@ async def paperclip_invoke(
         job_id=job_id,
         status="queued",
         message="Job queued for worker execution",
+        model_alias=model_alias,
+        routing=routing,
     )
 
 
