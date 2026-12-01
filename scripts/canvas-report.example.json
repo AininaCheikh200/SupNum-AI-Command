@@ -1,0 +1,62 @@
+{
+  "metadata": {
+    "title": "Canvas Weekly Brief",
+    "subtitle": "What matters this week, from your real Canvas data",
+    "version": "1.0",
+    "date": "2026-12-01",
+    "author": "Student Name",
+    "classification": "PERSONAL"
+  },
+  "metrics": [
+    { "name": "Active courses", "value": 5, "unit": "courses", "status": "info" },
+    { "name": "Due in 14 days", "value": 9, "unit": "items", "trend": "up", "status": "warning" },
+    { "name": "Overdue", "value": 1, "unit": "items", "trend": "down", "status": "error" },
+    { "name": "Average grade", "value": "84%", "status": "success" }
+  ],
+  "sections": [
+    {
+      "id": "overview",
+      "title": "Executive summary",
+      "content": "Nine items are due in the next two weeks and one is already overdue. Database Systems carries the highest risk: a project milestone and a quiz land on the same day. Recommendation: clear the overdue item today, start the milestone by Thursday, and reserve Friday for the quiz."
+    },
+    {
+      "id": "risks",
+      "title": "Risks and blockers",
+      "content": "## Highest risk\n\n- **Database Systems** — project milestone + quiz on the same day.\n- **Algorithms** — problem set 4 is unopened and worth 10%.\n\n## Watch\n\n- Two peer reviews are pending in Technical Writing.\n- One announcement changed the final project deadline."
+    },
+    {
+      "id": "plan",
+      "title": "Seven-day plan",
+      "content": "1. **Today** — submit the overdue lab and open the Algorithms problem set.\n2. **Tue–Wed** — finish the database milestone schema and tests.\n3. **Thu** — peer reviews (30 min) and quiz revision.\n4. **Fri** — quiz + milestone submission buffer.\n5. **Weekend** — rest, then review next week's calendar."
+    }
+  ],
+  "tables": [
+    {
+      "caption": "Assignments due in the next 14 days",
+      "headers": ["Course", "Assignment", "Due", "Status", "Points"],
+      "rows": [
+        ["Database Systems", "Project milestone 2", "2026-12-04", "Not started", "20"],
+        ["Database Systems", "Quiz 3", "2026-12-04", "Not started", "10"],
+        ["Algorithms", "Problem set 4", "2026-12-05", "Not started", "10"],
+        ["Technical Writing", "Peer review x2", "2026-12-03", "Pending", "5"],
+        ["Operating Systems", "Lab 6", "2026-11-28", "Overdue", "8"]
+      ]
+    },
+    {
+      "caption": "Current standing",
+      "headers": ["Course", "Current grade", "Trend"],
+      "rows": [
+        ["Database Systems", "81%", "stable"],
+        ["Algorithms", "86%", "up"],
+        ["Technical Writing", "90%", "stable"],
+        ["Operating Systems", "78%", "down"]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "title": "Next two weeks",
+      "code": "gantt\n  title Assignment timeline\n  dateFormat YYYY-MM-DD\n  section Database\n  Milestone 2 :2026-12-01, 4d\n  Quiz 3      :2026-12-04, 1d\n  section Algorithms\n  Problem set 4 :2026-12-02, 3d\n  section Writing\n  Peer reviews :2026-12-02, 2d"
+    }
+  ]
+}

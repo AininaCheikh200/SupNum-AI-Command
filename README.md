@@ -90,6 +90,24 @@ docker compose -f compose.yaml -f infra/docker-compose.integrations.yaml --profi
 - `opencode.json` — Canvas LMS MCP + Figma remote MCP (disabled until tokens)
 - `docs/open-source-agents.md`, `docs/education-plans.md` — research shortlists
 
+## Canvas reporter agent (AI-powered)
+
+`.opencode/agents/canvas-reporter.md` + `.opencode/skills/canvas-report/SKILL.md`
+turn real Canvas LMS data into a beautiful weekly report. The agent calls the
+Canvas MCP tools (read-only), builds JSON that matches
+`scripts/canvas-report.schema.json`, then renders it with the report generator.
+The Python script only renders; the analysis and prose are the agent's.
+
+Enable it: install `canvas-mcp-server`, set `CANVAS_URL` + `CANVAS_API_TOKEN`,
+run `canvas-mcp-server --test`, then set `canvas-lms` to `"disabled": false` in
+`opencode.json`. Ask: “Use the canvas-reporter agent to build my weekly report.”
+
+## Host machine prompt
+
+`HOST_AGENT_PROMPT.md` is a copy-paste prompt that makes the host agent set up
+secrets, start the bridge/UI, connect Canvas MCP, generate a report, enroll a
+worker, run a job, and verify the full matrix — with honest fallbacks.
+
 ## Model routing
 
 `services/bridge/app/core/model_router.py` classifies every objective, picks the

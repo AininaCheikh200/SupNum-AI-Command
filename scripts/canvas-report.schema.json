@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supnum.ai/schemas/canvas-report.json",
+  "title": "SUPNUM Canvas Report",
+  "description": "Structured data consumed by scripts/canvas-docs-generator.py. The AI agent fills this from Canvas MCP tool results.",
+  "type": "object",
+  "required": ["metadata", "metrics", "sections"],
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "required": ["title", "date", "author"],
+      "properties": {
+        "title": { "type": "string", "minLength": 3 },
+        "subtitle": { "type": "string" },
+        "version": { "type": "string" },
+        "date": { "type": "string" },
+        "author": { "type": "string" },
+        "classification": { "type": "string", "enum": ["INTERNAL", "PERSONAL", "PUBLIC"] }
+      },
+      "additionalProperties": false
+    },
+    "metrics": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": ["name", "value"],
+        "properties": {
+          "name": { "type": "string" },
+          "value": { "type": ["string", "number"] },
+          "unit": { "type": "string" },
+          "trend": { "type": "string", "enum": ["up", "down", "stable"] },
+          "target": { "type": ["string", "number", "null"] },
+          "status": { "type": "string", "enum": ["success", "warning", "error", "info", "pending"] }
+        },
+        "additionalProperties": false
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "content"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "title": { "type": "string" },
+          "content": { "type": "string" },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "title", "content"],
+              "properties": {
+                "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+                "title": { "type": "string" },
+                "content": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "tables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["headers", "rows"],
+        "properties": {
+          "caption": { "type": "string" },
+          "headers": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "rows": { "type": "array", "items": { "type": "array", "items": { "type": ["string", "number"] } } }
+        },
+        "additionalProperties": false
+      }
+    },
+    "diagrams": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title", "code"],
+        "properties": {
+          "title": { "type": "string" },
+          "code": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
