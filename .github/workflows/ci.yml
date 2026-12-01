@@ -163,9 +163,39 @@ jobs:
       - name: Build bridge image
         run: docker build -t supnum-bridge:test services/bridge
 
+  secret-scan:
+    name: Secret Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  container-scan:
+    name: Container Scan (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build bridge image
+        run: docker build -t supnum-bridge:scan services/bridge
+      - name: Trivy scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: supnum-bridge:scan
+          format: table
+          exit-code: "0"
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+
   summarize:
     name: Summarize
-    needs: [bridge-tests, worker-tests, frontend-tests, contract-validation, docker-compose-config]
+    needs: [bridge-tests, worker-tests, frontend-tests, contract-validation, docker-compose-config, secret-scan, container-scan]
     runs-on: ubuntu-latest
     if: always()
     steps:
@@ -176,10 +206,13 @@ jobs:
           echo "Frontend: ${{ needs.frontend-tests.result }}"
           echo "Contract: ${{ needs.contract-validation.result }}"
           echo "Compose: ${{ needs.docker-compose-config.result }}"
+          echo "Secrets: ${{ needs.secret-scan.result }}"
+          echo "Containers: ${{ needs.container-scan.result }}"
           if [[ "${{ needs.bridge-tests.result }}" != "success" ]] || \
              [[ "${{ needs.worker-tests.result }}" != "success" ]] || \
              [[ "${{ needs.frontend-tests.result }}" != "success" ]] || \
              [[ "${{ needs.contract-validation.result }}" != "success" ]] || \
-             [[ "${{ needs.docker-compose-config.result }}" != "success" ]]; then
+             [[ "${{ needs.docker-compose-config.result }}" != "success" ]] || \
+             [[ "${{ needs.secret-scan.result }}" != "success" ]]; then
             exit 1
           fi

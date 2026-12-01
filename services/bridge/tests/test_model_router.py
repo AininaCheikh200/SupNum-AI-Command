@@ -75,6 +75,21 @@ def test_rotates_between_equivalent_unmeasured_candidates():
     assert second.model != first.model, "unmeasured equivalents should rotate"
 
 
+def test_router_model_alias_uses_jev_first():
+    router = ModelRouter()
+    decision = router.select("anything", prefer="router-model")
+    assert decision.alias == "router-model"
+    assert decision.model == "typesafe/jev-router"
+    assert decision.tier == "router"
+
+
+def test_jev_mode_routes_through_router_model(monkeypatch):
+    monkeypatch.setenv("SUPNUM_ROUTER_MODE", "jev")
+    router = ModelRouter()
+    decision = router.select("implement code")
+    assert decision.alias == "router-model"
+
+
 def test_snapshot_reports_state():
     router = ModelRouter()
     decision = router.select("implement code")

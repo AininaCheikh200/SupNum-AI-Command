@@ -39,6 +39,13 @@
         { "provider": "openrouter", "model": "recursive/flint-v1.0:free", "cost": "free" },
         { "provider": "openrouter", "model": "openrouter/free", "cost": "free" }
       ]
+    },
+    "router-model": {
+      "preferred": { "provider": "openrouter", "model": "typesafe/jev-router", "cost": "router" },
+      "fallbacks": [
+        { "provider": "openrouter", "model": "openrouter/pareto-code", "cost": "router" },
+        { "provider": "openrouter", "model": "openrouter/auto-code", "cost": "router" }
+      ]
     }
   }
 }

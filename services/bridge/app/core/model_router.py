@@ -88,6 +88,14 @@ DEFAULT_LADDER: dict[str, list[tuple[str, str, str]]] = {
         ("openrouter", "recursive/flint-v1.0:free", "free"),
         ("openrouter", "openrouter/free", "router"),
     ],
+    # Jev / Pareto are *routers*: a System One-style model that chooses the
+    # underlying model (and reasoning effort) in milliseconds. Use this alias
+    # when you want a learned router instead of the local heuristic.
+    "router-model": [
+        ("openrouter", "typesafe/jev-router", "router"),
+        ("openrouter", "openrouter/pareto-code", "router"),
+        ("openrouter", "openrouter/auto-code", "router"),
+    ],
 }
 
 COOLDOWN_SECONDS = 90.0
@@ -140,6 +148,9 @@ class ModelRouter:
         self._day = time.strftime("%Y-%m-%d", time.gmtime())
         self._count = 0
         self._rotation = 0
+        # "heuristic" (default, local, ~0 ms) or "jev" (delegate to the Jev
+        # router model; adds one network hop but may pick a better model).
+        self.mode = os.environ.get("SUPNUM_ROUTER_MODE", "heuristic").strip().lower()
 
     @staticmethod
     def _load_ladder() -> dict[str, list[tuple[str, str, str]]]:
@@ -198,7 +209,12 @@ class ModelRouter:
                 self._count += 1
 
         chosen_task = task_type if task_type in TASK_TYPES else self.classify(objective)
-        alias = prefer if prefer in self._ladder else ALIAS_FOR_TASK[chosen_task]
+        if prefer in self._ladder:
+            alias = prefer
+        elif self.mode == "jev" and "router-model" in self._ladder:
+            alias = "router-model"
+        else:
+            alias = ALIAS_FOR_TASK[chosen_task]
         ladder = self._ladder.get(alias) or self._ladder.get("coding-fast", [])
 
         healthy: list[tuple[tuple[str, str, str], CandidateState]] = []
