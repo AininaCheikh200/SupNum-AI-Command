@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="toc no-print" id="toc">
+    <h3 class="font-semibold mb-3">Table of Contents</h3>
+    <div id="toc-links"></div>
+</div>
+
+<section class="mb-12">
+    <h2>Sprint Overview</h2>
+    <div class="metric-grid">
+        {% for metric in metrics %}
+        <div class="metric-card">
+            <div class="metric-value">{{ metric.value }}</div>
+            <div class="metric-label">{{ metric.name }}{% if metric.unit %} ({{ metric.unit }}){% endif %}</div>
+            {% if metric.trend %}
+            <div class="metric-trend {{ metric.trend }}">{{ metric.trend|trend_icon }} {{ metric.trend }}</div>
+            {% endif %}
+            {% if metric.target is not none %}
+            <div class="text-sm text-slate-500 mt-1">Target: {{ metric.target }}</div>
+            {% endif %}
+            <span class="badge badge-{{ metric.status }} mt-2 inline-block">{{ metric.status }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+{% for section in sections %}
+<section id="{{ section.id }}" class="mb-12">
+    <h2>{{ section.title }}</h2>
+    {{ section.content|markdown }}
+    {% for child in section.children %}
+    <h3 id="{{ child.id }}">{{ child.title }}</h3>
+    {{ child.content|markdown }}
+    {% endfor %}
+</section>
+{% endfor %}
+
+{% if tables %}
+<section class="mb-12">
+    <h2>Data Tables</h2>
+    {% for table in tables %}
+    <div class="overflow-x-auto">
+        <table>
+            <caption class="text-left font-medium mb-2">{{ table.caption }}</caption>
+            <thead>
+                <tr>{% for header in table.headers %}<th>{{ header }}</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+                {% for row in table.rows %}
+                <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endfor %}
+</section>
+{% endif %}
+
+{% if diagrams %}
+<section class="mb-12">
+    <h2>Architecture & Flow Diagrams</h2>
+    {% for diagram in diagrams %}
+    <div class="mermaid">{{ diagram.code }}</div>
+    {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

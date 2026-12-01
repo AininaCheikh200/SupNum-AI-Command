@@ -88,7 +88,7 @@ class Settings:
         return self.db_path.strip().lower() in {":memory:", "memory"}
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls) -> Settings:
         raw_port = os.environ.get("SUPNUM_BRIDGE_PORT", str(DEFAULT_BRIDGE_PORT))
         try:
             bridge_port = int(raw_port)

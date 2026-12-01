@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel, Field
-from typing import Annotated, Optional
+import json
 
+from fastapi import APIRouter, Depends, Response, status
+from pydantic import BaseModel, Field
+
+from app.api.auth import get_store_dep, get_worker_principal
 from app.core.config import get_settings
 from app.core.errors import ApiProblem
 from app.core.security import Principal
-from app.core.store import Store, get_store
-from app.api.auth import get_worker_principal, get_store_dep
-
+from app.core.store import Store
 
 router = APIRouter(prefix="/v1/workers", tags=["workers"])
 
@@ -43,6 +43,12 @@ class JobActionRequest(BaseModel):
     result: dict | None = None
     failure: dict | None = None
     ack: bool | None = None
+    # Worker-daemon compatible progress fields
+    phase: str | None = None
+    message: str | None = None
+    percent: int | None = None
+    lease_token: str | None = None
+    idempotency_key: str | None = None
 
 
 class JobActionResponse(BaseModel):
@@ -73,7 +79,6 @@ def worker_heartbeat(
     if not worker_id:
         raise ApiProblem(403, "FORBIDDEN", "Worker ID not associated with credential")
 
-    import secrets
     from app.core import timeutil
 
     # Update worker status and last heartbeat
@@ -97,8 +102,16 @@ def worker_heartbeat(
             server_time=timeutil.iso(),
         )
 
-    # Return desired state from worker record
-    desired_state = worker.get("desired_state", "active")
+    # Map the stored state to the worker daemon's protocol vocabulary
+    # (active | pause | drain | revoke). "paused" is *not* a valid value there.
+    stored_state = worker.get("desired_state", "active")
+    desired_state = {
+        "paused": "pause",
+        "draining": "drain",
+        "revoked": "revoke",
+    }.get(stored_state, stored_state)
+    if desired_state not in ("active", "pause", "drain", "revoke"):
+        desired_state = "active"
     return HeartbeatResponse(
         desired_state=desired_state,
         config={},  # Could include config overrides in the future
@@ -128,6 +141,7 @@ def worker_next_job(
         raise ApiProblem(403, "FORBIDDEN", "Worker ID not associated with credential")
 
     import secrets
+
     from app.core import timeutil
 
     # Find a queued job (not assigned to any worker, or assigned to this worker)
@@ -171,6 +185,142 @@ def worker_next_job(
     )
 
 
+def _worker_job_payload(job: dict) -> dict:
+    """Shape a stored job into the worker daemon's Job contract.
+
+    The worker validates every field (`protocol.Job.from_dict`), so the bridge
+    must emit a complete object rather than a loose payload dict.
+    """
+    payload = job.get("payload") or {}
+    context = payload.get("context", "")
+    if not isinstance(context, str):
+        context = json.dumps(context, ensure_ascii=False)
+    execution = payload.get("execution")
+    if not isinstance(execution, dict) or not execution.get("mode"):
+        execution = {
+            "mode": "local",
+            "command": ["python", "-c", "print('supnum job acknowledged')"],
+        }
+    return {
+        "job_id": job["id"],
+        "task_id": str(job.get("task_id") or job["id"]),
+        "attempt": int(job.get("attempt") or 1),
+        "idempotency_key": str(job.get("completion_key") or f"{job['id']}:1"),
+        "objective": str(payload.get("objective") or "Untitled SUPNUM job"),
+        "execution": execution,
+        "agent_role": str(payload.get("agent_role") or "unassigned"),
+        "context": context,
+        "acceptance_criteria": list(payload.get("acceptance_criteria") or []),
+        "repository": payload.get("repository") or {},
+        "allowed_tools": list(payload.get("allowed_tools") or []),
+        "allowed_network": list(payload.get("allowed_network") or []),
+        "time_limit_seconds": int(payload.get("time_limit_seconds") or 1800),
+        "model_alias": payload.get("model_alias"),
+        "resource_limits": payload.get("resource_limits") or {},
+    }
+
+
+@router.get(
+    "/jobs/next",
+    summary="Worker-daemon compatible poll (returns job + lease, or 204)",
+)
+def worker_next_job_compat(
+    timeout_seconds: int = 0,
+    principal: Principal = Depends(get_worker_principal),
+    store: Store = Depends(get_store_dep),
+) -> Response:
+    """Poll for the next job using the worker daemon's native wire shape.
+
+    Returns ``204 No Content`` when no work is available, or
+    ``{"job": {...}, "lease": {"token", "expires_at"}}``.
+    """
+    worker_id = principal.worker_id
+    if not worker_id:
+        raise ApiProblem(403, "FORBIDDEN", "Worker ID not associated with credential")
+
+    import secrets
+
+    from app.core import timeutil
+
+    worker = store.get_worker(worker_id)
+    if worker and worker.get("desired_state") in ("paused", "revoke"):
+        return Response(status_code=204)
+
+    with store.transaction() as conn:
+        row = conn.execute(
+            """
+            SELECT * FROM jobs
+            WHERE status = 'queued'
+              AND (worker_id IS NULL OR worker_id = ?)
+            ORDER BY created_at, id
+            LIMIT 1
+            """,
+            (worker_id,),
+        ).fetchone()
+
+    if not row:
+        return Response(status_code=204)
+
+    job = store._job_dict(row)
+    lease_token = secrets.token_hex(16)
+    lease_expires_at = timeutil.in_seconds(get_settings().lease_seconds)
+
+    store.update_job(
+        job["id"],
+        status="leased",
+        worker_id=worker_id,
+        lease_hash=lease_token,
+        lease_expires_at=lease_expires_at,
+    )
+    store.update_worker(worker_id, current_job_id=job["id"], status="busy")
+
+    body = {
+        "job": _worker_job_payload(job),
+        "lease": {"token": lease_token, "expires_at": lease_expires_at},
+        "job_id": job["id"],
+    }
+    return Response(
+        content=json.dumps(body),
+        media_type="application/json",
+        status_code=200,
+    )
+
+
+@router.get(
+    "/me",
+    summary="Current worker profile",
+)
+def worker_me(
+    principal: Principal = Depends(get_worker_principal),
+    store: Store = Depends(get_store_dep),
+) -> dict:
+    """Return the authenticated worker's record."""
+    worker_id = principal.worker_id
+    if not worker_id:
+        raise ApiProblem(403, "FORBIDDEN", "Worker ID not associated with credential")
+    worker = store.get_worker(worker_id)
+    if not worker:
+        raise ApiProblem(404, "WORKER_NOT_FOUND", "Worker record not found")
+    return {"worker": worker}
+
+
+@router.post(
+    "/revoke",
+    summary="Worker self-revocation",
+)
+def worker_self_revoke(
+    principal: Principal = Depends(get_worker_principal),
+    store: Store = Depends(get_store_dep),
+) -> JobActionResponse:
+    """Revoke the calling worker's own credential (used by `supnum-worker revoke`)."""
+    worker_id = principal.worker_id
+    if not worker_id:
+        raise ApiProblem(403, "FORBIDDEN", "Worker ID not associated with credential")
+    store.update_worker(worker_id, revoked=True, desired_state="revoke", status="revoked")
+    revoked = store.revoke_worker_tokens(worker_id)
+    return JobActionResponse(accepted=True, message=f"Worker revoked ({revoked} token(s))")
+
+
 # ---------- Job Actions (separate paths, not nested keys) ----------
 
 @router.post(
@@ -196,8 +346,9 @@ def renew_job(
     if job.get("status") not in ("leased", "running"):
         raise ApiProblem(409, "INVALID_STATE", f"Cannot renew job in state {job.get('status')}")
 
-    from app.core import timeutil
     import secrets
+
+    from app.core import timeutil
 
     new_lease_hash = secrets.token_hex(16)
     new_lease_expires = timeutil.in_seconds(get_settings().lease_seconds)
@@ -240,7 +391,14 @@ def report_progress(
     if job.get("status") not in ("leased", "running"):
         raise ApiProblem(409, "INVALID_STATE", f"Cannot report progress on job in state {job.get('status')}")
 
-    progress = request.progress or {}
+    progress = dict(request.progress or {})
+    if request.phase is not None:
+        progress.setdefault("phase", request.phase)
+    if request.message is not None:
+        progress.setdefault("message", request.message)
+    if request.percent is not None:
+        progress.setdefault("percent", max(0, min(100, int(request.percent))))
+
     existing_progress = job.get("progress", [])
     if not isinstance(existing_progress, list):
         existing_progress = []
@@ -251,6 +409,8 @@ def report_progress(
         "at": timeutil.iso(),
         **progress,
     })
+    # Bound the event list so a long job cannot grow the row without limit.
+    existing_progress = existing_progress[-200:]
 
     store.update_job(job_id, progress=existing_progress, status="running")
 
@@ -294,8 +454,9 @@ def complete_job(
     if job.get("status") not in ("leased", "running"):
         raise ApiProblem(409, "INVALID_STATE", f"Cannot complete job in state {job.get('status')}")
 
-    from app.core import timeutil
     import secrets
+
+    from app.core import timeutil
 
     result = request.result or {}
     completion_key = secrets.token_hex(16)

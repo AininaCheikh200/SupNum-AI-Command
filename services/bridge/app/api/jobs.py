@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from app.api.auth import get_admin_principal, get_store_dep
 from app.core.errors import ApiProblem
 from app.core.security import Principal
-from app.core.store import Store, get_store
-from app.api.auth import get_admin_principal, get_store_dep
-
+from app.core.store import Store
 
 router = APIRouter(prefix="/v1", tags=["jobs"])
 
@@ -107,7 +106,7 @@ def retry_job(
         raise ApiProblem(409, "INVALID_STATE", f"Cannot retry job in state {job.get('status')}")
 
     import secrets
-    from app.core import timeutil
+
 
     new_job_id = f"job_{secrets.token_hex(12)}"
     new_attempt = int(job.get("attempt", 1)) + 1

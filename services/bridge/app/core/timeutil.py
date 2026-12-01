@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def iso(value: datetime | None = None) -> str:
     """Render a datetime as e.g. ``2026-11-30T12:00:00Z``."""
     current = value or utcnow()
-    return current.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return current.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def parse(value: str | None) -> datetime | None:
@@ -26,8 +26,8 @@ def parse(value: str | None) -> datetime | None:
     except ValueError:
         return None
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 def is_expired(value: str | None) -> bool:
