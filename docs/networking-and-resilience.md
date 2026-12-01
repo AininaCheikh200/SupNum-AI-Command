@@ -154,6 +154,27 @@ Never use `localhost` on a different machine — it points at the worker itself.
 
 ---
 
+## 4b. Adding a second worker (the bootstrap token is single-use)
+
+Mint a new token from the hub:
+
+```bash
+curl -X POST http://<hub-ip>:8787/v1/admin/enrollment-tokens \
+  -H "Authorization: Bearer <SUPNUM_BRIDGE_ADMIN_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"label":"laptop-2"}'
+```
+
+The response contains `token` once; use it on the second laptop:
+
+```bash
+python -m supnum_worker enroll --hub http://<hub-ip>:8787 \
+  --token <NEW_TOKEN> --data-dir ./data --allow-insecure-http --write-config
+python -m supnum_worker run --data-dir ./data --allow-insecure-http
+```
+
+Both workers appear in `GET /v1/admin/workers` and can lease jobs independently.
+
 ## 5. Backups (do this hourly during the event)
 
 SQLite is safe to copy with `VACUUM INTO` while the bridge runs:

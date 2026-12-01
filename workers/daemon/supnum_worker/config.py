@@ -100,6 +100,12 @@ class WorkerConfig:
     max_log_bytes: int = 16_000
     labels: Dict[str, str] = field(default_factory=dict)
     docker: DockerConfig = field(default_factory=DockerConfig)
+    # OpenHands runtime used for ``execution.mode == "openhands"``. Point this
+    # at the hub's OpenHands service (or a local instance); the API key is
+    # optional for a private deployment.
+    openhands_url: str = "http://localhost:3000"
+    openhands_api_key: Optional[str] = None
+    openhands_auto_start: bool = False
 
     def validate(self) -> None:
         errors: List[str] = []
@@ -175,6 +181,9 @@ class WorkerConfig:
             "artifact_inline_max_bytes": self.artifact_inline_max_bytes,
             "labels": dict(self.labels),
             "docker": self.docker.to_dict(),
+            "openhands_url": self.openhands_url,
+            "openhands_auto_start": self.openhands_auto_start,
+            # The API key is never written to config output.
         }
 
 
@@ -221,6 +230,9 @@ _ENV_KEYS = {
     "SUPNUM_WORKER_ALLOW_UNSAFE_LOCAL": "allow_unsafe_local_execution",
     "SUPNUM_WORKER_DOCKER_BINARY": "docker.binary",
     "SUPNUM_WORKER_DOCKER_IMAGE": "docker.default_image",
+    "SUPNUM_WORKER_OPENHANDS_URL": "openhands_url",
+    "SUPNUM_WORKER_OPENHANDS_API_KEY": "openhands_api_key",
+    "SUPNUM_WORKER_OPENHANDS_AUTO_START": "openhands_auto_start",
 }
 
 
@@ -343,6 +355,11 @@ def load_config(
         max_log_bytes=_parse_int(merged.get("max_log_bytes", 16_000), "max_log_bytes"),
         labels=labels,
         docker=docker,
+        openhands_url=str(merged.get("openhands_url") or "http://localhost:3000"),
+        openhands_api_key=merged.get("openhands_api_key") or None,
+        openhands_auto_start=_parse_bool(
+            merged.get("openhands_auto_start", False), "openhands_auto_start"
+        ),
     )
     if require_hub:
         config.validate()
