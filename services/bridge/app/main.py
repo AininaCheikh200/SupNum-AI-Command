@@ -154,11 +154,15 @@ async def _rate_limit_middleware(request: Request, call_next):
     client_ip = _get_client_ip(request)
     now = time()
 
-    # Clean old entries
+    # Clean old entries, and periodically drop empty buckets so a long-running
+    # process cannot grow the map without bound.
     if client_ip in _rate_limit_storage:
         _rate_limit_storage[client_ip] = [t for t in _rate_limit_storage[client_ip] if now - t < RATE_WINDOW]
     else:
         _rate_limit_storage[client_ip] = []
+        if len(_rate_limit_storage) > 10_000:
+            for key in [k for k, stamps in _rate_limit_storage.items() if not stamps]:
+                _rate_limit_storage.pop(key, None)
 
     if len(_rate_limit_storage[client_ip]) >= RATE_LIMIT:
         return JSONResponse(

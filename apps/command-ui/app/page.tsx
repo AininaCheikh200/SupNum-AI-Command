@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { CommandHero } from "@/components/CommandHero";
 import { EventList } from "@/components/EventList";
 import { MetricCard, ResourceMeter } from "@/components/Panels";
 import { ObjectiveForm } from "@/components/ObjectiveForm";
@@ -52,6 +53,8 @@ export default function OverviewPage() {
           </>
         }
       />
+
+      <CommandHero data={data} />
 
       {system.isStale ? <StaleNotice onRetry={system.refresh} /> : null}
 
