@@ -56,6 +56,26 @@ def _admin_headers() -> dict[str, str]:
     return {"Authorization": f"Bearer {ADMIN_TOKEN}"}
 
 
+def test_admin_can_mint_additional_enrollment_tokens(client):
+    _enroll(client)  # consume the bootstrap token
+    minted = client.post(
+        "/v1/admin/enrollment-tokens",
+        json={"label": "second-laptop"},
+        headers=_admin_headers(),
+    )
+    assert minted.status_code == 200, minted.text
+    token = minted.json()["token"]
+    assert token
+
+    second = client.post(
+        "/v1/workers/enroll",
+        json={"name": "worker-two"},
+        headers={"X-Enrollment-Token": token},
+    )
+    assert second.status_code == 201
+    assert second.json()["worker_id"].startswith("w_")
+
+
 def test_system_overview_feeds_dashboard_shape(client):
     _worker_id, credential = _enroll(client)
     client.post(

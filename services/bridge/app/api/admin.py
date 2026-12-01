@@ -27,6 +27,42 @@ class AdminActionResponse(BaseModel):
     message: str | None = None
 
 
+class EnrollmentTokenRequest(BaseModel):
+    label: str = "worker"
+
+
+class EnrollmentTokenResponse(BaseModel):
+    token: str
+    label: str
+    note: str = "Single-use. Shown once; the bridge stores only a hash."
+
+
+@router.post(
+    "/enrollment-tokens",
+    response_model=EnrollmentTokenResponse,
+    summary="Mint a single-use worker enrollment token",
+)
+def create_enrollment_token(
+    request: EnrollmentTokenRequest,
+    principal: Principal = Depends(get_admin_principal),
+    store: Store = Depends(get_store_dep),
+) -> EnrollmentTokenResponse:
+    """Create a one-time enrollment token for a new worker.
+
+    The bootstrap token from the environment is single-use; use this endpoint to
+    add more workers (e.g. a second laptop for the live test). The raw token is
+    returned once and only its hash is stored.
+    """
+    token = store.create_enrollment_token(label=request.label or "worker")
+    store.insert_event(
+        message=f"Enrollment token created ({request.label})",
+        severity="info",
+        event_type="enrollment_token_created",
+        actor=principal.subject,
+    )
+    return EnrollmentTokenResponse(token=token, label=request.label)
+
+
 @router.get(
     "/workers",
     response_model=WorkerListResponse,
