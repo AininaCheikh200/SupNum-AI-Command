@@ -6,7 +6,14 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ALIASES = {"reasoning-strong", "coding-fast", "review-independent", "vision-design", "low-cost-general"}
+ALIASES = {
+    "reasoning-strong",
+    "coding-fast",
+    "review-independent",
+    "vision-design",
+    "low-cost-general",
+    "router-model",
+}
 
 
 def _load(name: str) -> dict:

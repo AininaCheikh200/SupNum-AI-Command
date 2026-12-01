@@ -63,16 +63,32 @@ docker compose --env-file .env up -d --build # or run uvicorn locally
 # open http://localhost:3000
 ```
 
-## Connect workers
-
-See **docs/networking-and-resilience.md** for Tailscale, LAN, hotspot, WSL2 and
-offline step-by-step setups, plus a full outage playbook. Short version:
+## Connect workers (same Wi-Fi)
 
 ```bash
+# On the hub: prints the LAN IP, firewall rule and ready-to-paste enroll command
+python scripts/check_network.py --token <ENROLLMENT_TOKEN>
+
+# Then bind the bridge to all interfaces and start a worker
 uvicorn app.main:app --host 0.0.0.0 --port 8787
 python -m supnum_worker enroll --hub http://<hub-ip>:8787 --token <enroll> --allow-insecure-http
 python -m supnum_worker run --data-dir ./data --allow-insecure-http
 ```
+
+See **docs/networking-and-resilience.md** for Tailscale, hotspot, WSL2 and
+offline setups, plus the full outage playbook.
+
+## Optional integrations
+
+```bash
+# LiteLLM gateway + OpenHands runtime (private, no host ports)
+docker compose -f compose.yaml -f infra/docker-compose.integrations.yaml --profile llm up -d
+docker compose -f compose.yaml -f infra/docker-compose.integrations.yaml --profile agents up -d
+```
+
+- `infra/litellm/config.yaml` — five aliases + `router-model` (Jev/Pareto)
+- `opencode.json` — Canvas LMS MCP + Figma remote MCP (disabled until tokens)
+- `docs/open-source-agents.md`, `docs/education-plans.md` — research shortlists
 
 ## Model routing
 

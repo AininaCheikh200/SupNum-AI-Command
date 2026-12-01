@@ -183,6 +183,38 @@ Preview it with `POST /v1/models/route`; inspect health with `GET /v1/models/rou
 Paperclip invocations with `"model_alias": "auto"` use it automatically, and the
 decision is stored in the job payload and returned in the invoke response.
 
+### Optional learned router: Jev / Pareto
+
+OpenRouter exposes two *routers* that pick the underlying model per request:
+
+- **`typesafe/jev-router`** — “Jev Router picks the best model and reasoning
+  effort for each request… TypeSafe's first System One model”, 1M context,
+  millisecond-scale routing.
+- **`openrouter/pareto-code`** — a coding shortlist ranked by Artificial
+  Analysis coding percentiles; set `min_coding_score` via the Pareto plugin.
+- **`openrouter/auto-code`** — OpenRouter's coding router.
+
+They are wired as the `router-model` alias in `model-aliases.json`, the bridge
+ladder and `infra/litellm/config.yaml`. Use one of:
+
+```bash
+# Per job
+{"objective": "...", "model_alias": "router-model"}
+
+# Global: delegate every auto-routing decision to Jev
+SUPNUM_ROUTER_MODE=jev
+```
+
+Trade-off: Jev adds one network hop (still fast) and uses a paid router credit;
+the local heuristic is free and ~0 ms. Default stays heuristic; switch to `jev`
+if you want a learned decision and have credits.
+
+## Related docs
+
+- `docs/education-plans.md` — free student plans/credits (GitHub Pack, Azure $100, Figma Education, Copilot Student, …)
+- `docs/open-source-agents.md` — GitHub sweep of agent frameworks and MCP servers, with verdicts
+- `docs/networking-and-resilience.md` — same-Wi-Fi/Tailscale/offline worker setup and outage playbook
+
 ## Caveats
 
 - Free tiers change without notice; the numbers above are snapshots.
