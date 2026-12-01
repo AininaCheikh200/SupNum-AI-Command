@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from app.core.config import get_settings
+from app.api.auth import get_admin_principal, get_store_dep
 from app.core.errors import ApiProblem
 from app.core.security import Principal
-from app.core.store import Store, get_store
-from app.api.auth import get_admin_principal, get_store_dep
-
+from app.core.store import Store
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
 
@@ -100,7 +98,6 @@ def revoke_worker(
     if worker.get("revoked"):
         return AdminActionResponse(accepted=True, message="Already revoked")
 
-    from app.core import timeutil
 
     # Mark worker as revoked
     store.update_worker(worker_id, revoked=True, desired_state="revoke", status="revoked")

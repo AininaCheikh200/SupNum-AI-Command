@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="toc no-print" id="toc">
+    <h3 class="font-semibold mb-3">Table of Contents</h3>
+    <div id="toc-links"></div>
+</div>
+
+<section class="mb-12">
+    <h2>System Overview</h2>
+    {{ overview|markdown }}
+</section>
+
+{% if diagrams %}
+<section class="mb-12">
+    <h2>Architecture Diagrams</h2>
+    {% for diagram in diagrams %}
+    <h3>{{ diagram.title }}</h3>
+    <div class="mermaid">{{ diagram.code }}</div>
+    {% endfor %}
+</section>
+{% endif %}
+
+{% for section in sections %}
+<section id="{{ section.id }}" class="mb-12">
+    <h2>{{ section.title }}</h2>
+    {{ section.content|markdown }}
+    {% for child in section.children %}
+    <h3 id="{{ child.id }}">{{ child.title }}</h3>
+    {{ child.content|markdown }}
+    {% endfor %}
+</section>
+{% endfor %}
+
+{% if components %}
+<section class="mb-12">
+    <h2>Component Catalog</h2>
+    <div class="overflow-x-auto">
+        <table>
+            <thead>
+                <tr>
+                    <th>Component</th>
+                    <th>Type</th>
+                    <th>Technology</th>
+                    <th>Responsibility</th>
+                    <th>Interfaces</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for comp in components %}
+                <tr>
+                    <td>{{ comp.name }}</td>
+                    <td>{{ comp.type }}</td>
+                    <td>{{ comp.technology }}</td>
+                    <td>{{ comp.responsibility }}</td>
+                    <td>{{ comp.interfaces }}</td>
+                    <td><span class="badge badge-{{ comp.status }}">{{ comp.status }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% if data_flows %}
+<section class="mb-12">
+    <h2>Data Flows</h2>
+    <div class="overflow-x-auto">
+        <table>
+            <thead>
+                <tr>
+                    <th>Flow</th>
+                    <th>Source</th>
+                    <th>Destination</th>
+                    <th>Protocol</th>
+                    <th>Frequency</th>
+                    <th>SLA</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for flow in data_flows %}
+                <tr>
+                    <td>{{ flow.name }}</td>
+                    <td>{{ flow.source }}</td>
+                    <td>{{ flow.destination }}</td>
+                    <td>{{ flow.protocol }}</td>
+                    <td>{{ flow.frequency }}</td>
+                    <td>{{ flow.sla }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

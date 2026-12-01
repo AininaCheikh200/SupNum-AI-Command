@@ -12,9 +12,10 @@ import json
 import secrets
 import sqlite3
 import threading
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from app.core import timeutil
 from app.core.config import Settings, get_settings
@@ -133,7 +134,8 @@ class Store:
                     attempt INTEGER NOT NULL DEFAULT 1,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
-                    finished_at TEXT
+                    finished_at TEXT,
+                    paperclip_notified INTEGER NOT NULL DEFAULT 0
                 );
                 CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs(status);
                 CREATE INDEX IF NOT EXISTS jobs_worker_idx ON jobs(worker_id);
@@ -210,7 +212,8 @@ class Store:
         token = token or f"enr_{secrets.token_urlsafe(24)}"
         with self.transaction() as conn:
             conn.execute(
-                "INSERT INTO enrollment_tokens (token_hash, label, created_at, expires_at, used_at) "
+                "INSERT OR REPLACE INTO enrollment_tokens "
+                "(token_hash, label, created_at, expires_at, used_at) "
                 "VALUES (?, ?, ?, NULL, NULL)",
                 (
                     hash_token(token),
@@ -418,7 +421,7 @@ class Store:
         allowed = {
             "status", "worker_id", "result", "failure", "progress", "lease_hash",
             "lease_expires_at", "cancel_requested", "cancel_acked", "completion_key",
-            "attempt", "updated_at", "finished_at",
+            "attempt", "updated_at", "finished_at", "paperclip_notified",
         }
         updates = {key: value for key, value in fields.items() if key in allowed}
         if not updates:

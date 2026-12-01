@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
-from typing import Annotated
 
+from app.api.auth import get_admin_principal, get_store_dep
 from app.core.errors import ApiProblem
 from app.core.security import Principal
-from app.core.store import Store, get_store
-from app.api.auth import get_admin_principal, get_store_dep
-
+from app.core.store import Store
 
 router = APIRouter(prefix="/v1", tags=["tasks"])
 

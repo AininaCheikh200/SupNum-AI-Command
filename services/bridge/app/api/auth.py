@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
+import json
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException, Request
+from fastapi import Depends, Header, Request
 
-from app.core.config import get_settings
 from app.core.errors import ApiProblem
 from app.core.security import (
     Principal,
     claims_match,
     decode_claims,
     hash_token,
-    has_capability,
     require_capability,
 )
 from app.core.store import Store, get_store
@@ -105,6 +104,3 @@ def require_admin_capability(capability: str):
         require_capability(principal, capability)
         return principal
     return Depends(checker)
-
-# Need to import json
-import json

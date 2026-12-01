@@ -5,12 +5,11 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from app.api.auth import get_admin_principal, get_store_dep
 from app.core.config import get_settings
 from app.core.errors import ApiProblem
 from app.core.security import Principal
-from app.core.store import Store, get_store
-from app.api.auth import get_admin_principal, get_store_dep
-
+from app.core.store import Store
 
 router = APIRouter(prefix="/v1/system", tags=["system"])
 
@@ -42,6 +41,7 @@ class EmergencyStopResponse(BaseModel):
 
 # Module-level variable for uptime tracking
 import time
+
 _START_TIME = time.monotonic()
 
 
@@ -123,14 +123,17 @@ def emergency_stop(
 
     Requires the 'emergency_stop' capability or admin role.
     """
-    # Check capability
-    if not ("emergency_stop" in principal.caps or "*" in principal.caps):
-        if not (principal.roles & {"admin", "captain"}):
-            raise ApiProblem(
-                403,
-                "FORBIDDEN",
-                "Missing required capability: emergency_stop",
-            )
+    # Emergency stop requires the explicit capability or a privileged role.
+    if (
+        "emergency_stop" not in principal.caps
+        and "*" not in principal.caps
+        and not (principal.roles & {"admin", "captain"})
+    ):
+        raise ApiProblem(
+            403,
+            "FORBIDDEN",
+            "Missing required capability: emergency_stop",
+        )
 
     from app.core import timeutil
 

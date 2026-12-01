@@ -91,7 +91,7 @@ def test_check_database_ok_and_closes_connection(monkeypatch: pytest.MonkeyPatch
     closed: list[bool] = []
 
     class Cursor:
-        def __enter__(self) -> "Cursor":
+        def __enter__(self) -> Cursor:
             return self
 
         def __exit__(self, *exc_info: object) -> None:

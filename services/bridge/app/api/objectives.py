@@ -5,11 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 
-from app.core.errors import ApiProblem
-from app.core.security import Principal
-from app.core.store import Store, get_store
 from app.api.auth import get_admin_principal, get_store_dep
-
+from app.core.security import Principal
+from app.core.store import Store
 
 router = APIRouter(prefix="/v1", tags=["objectives"])
 
@@ -35,7 +33,7 @@ def create_objective(
 ) -> ObjectiveResponse:
     """Submit a new high-level objective for planning."""
     import secrets
-    from app.core import timeutil
+
 
     objective_id = f"obj_{secrets.token_hex(12)}"
     store.insert_objective(objective_id, request.data)

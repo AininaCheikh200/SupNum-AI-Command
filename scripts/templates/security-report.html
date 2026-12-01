@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="toc no-print" id="toc">
+    <h3 class="font-semibold mb-3">Table of Contents</h3>
+    <div id="toc-links"></div>
+</div>
+
+<section class="mb-12">
+    <h2>Security Assessment Summary</h2>
+    <div class="metric-grid">
+        <div class="metric-card">
+            <div class="metric-value text-red-600">{{ summary.critical }}</div>
+            <div class="metric-label">Critical</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value text-orange-600">{{ summary.high }}</div>
+            <div class="metric-label">High</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value text-yellow-600">{{ summary.medium }}</div>
+            <div class="metric-label">Medium</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value text-blue-600">{{ summary.low }}</div>
+            <div class="metric-label">Low</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value text-green-600">{{ summary.passed }}</div>
+            <div class="metric-label">Passed Checks</div>
+        </div>
+    </div>
+</section>
+
+<section class="mb-12">
+    <h2>Findings</h2>
+    <div class="overflow-x-auto">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Title</th>
+                    <th>Severity</th>
+                    <th>Component</th>
+                    <th>CVSS</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for finding in findings %}
+                <tr>
+                    <td>{{ finding.id }}</td>
+                    <td>{{ finding.title }}</td>
+                    <td><span class="badge badge-{{ finding.severity.lower() }}">{{ finding.severity }}</span></td>
+                    <td>{{ finding.component }}</td>
+                    <td>{{ finding.cvss }}</td>
+                    <td><span class="badge badge-{{ finding.status }}">{{ finding.status }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% if remediation %}
+<section class="mb-12">
+    <h2>Remediation Plan</h2>
+    {% for item in remediation %}
+    <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-4">
+        <div class="flex justify-between items-start">
+            <div>
+                <h3 class="font-semibold">{{ item.finding_id }}: {{ item.title }}</h3>
+                <p class="text-slate-600 mt-1">{{ item.description }}</p>
+            </div>
+            <span class="badge badge-{{ item.priority.lower() }}">{{ item.priority }}</span>
+        </div>
+        <div class="mt-2 text-sm">
+            <strong>Owner:</strong> {{ item.owner }} |
+            <strong>Target:</strong> {{ item.target_date }} |
+            <strong>Effort:</strong> {{ item.effort }}
+        </div>
+    </div>
+    {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

@@ -17,8 +17,9 @@ import hashlib
 import json
 import re
 import secrets
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, Iterable
+from typing import Any
 
 from app.core.errors import ApiProblem
 
@@ -106,7 +107,9 @@ def decode_claims(token: str) -> dict[str, Any] | None:
 def claims_match(token: str, record: dict[str, Any]) -> bool:
     """Check embedded claims against the stored token record."""
     claims = decode_claims(token)
-    if claims is None:  # opaque operator token: claims are server-side only
+    if claims is None:
+        # Opaque operator token: claims are server-side only, nothing to verify here
+        # The token hash already matched in get_current_principal
         return True
     return (
         claims["sub"] == record.get("subject")

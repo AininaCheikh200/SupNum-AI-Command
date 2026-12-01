@@ -11,29 +11,57 @@ compose service publishes no host port (private network only).
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from time import time
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from app import __version__
 from app.api import (
     admin as admin_api,
+)
+from app.api import (
     agents as agents_api,
+)
+from app.api import (
     approvals as approvals_api,
-    auth,
+)
+from app.api import (
     divisions as divisions_api,
+)
+from app.api import (
     enrollment as enrollment_api,
+)
+from app.api import (
     health as health_api,
+)
+from app.api import (
     jobs as jobs_api,
+)
+from app.api import (
     models as models_api,
+)
+from app.api import (
     objectives as objectives_api,
+)
+from app.api import (
+    paperclip as paperclip_api,
+)
+from app.api import (
     system as system_api,
+)
+from app.api import (
     tasks as tasks_api,
+)
+from app.api import (
     usage as usage_api,
+)
+from app.api import (
     workers as workers_api,
 )
 from app.core.config import get_settings, reset_settings_cache
 from app.core.errors import install_exception_handlers
-from app.core.store import Store, get_store, set_store
+from app.core.store import Store, set_store
 
 DESCRIPTION = """SUPNUM Bridge — worker protocol and execution integration for SUPNUM AI COMMAND.
 
@@ -86,13 +114,72 @@ async def lifespan(app: FastAPI):
     """Application lifespan: initialize and close the store."""
     global _store
     settings = get_settings()
-    _store = Store(settings=settings)
+    _store = Store(
+        settings=settings,
+        bootstrap_admin_token=settings.admin_token,
+        bootstrap_enrollment_token=settings.enrollment_token,
+    )
     set_store(_store)
     try:
         yield
     finally:
         _store.close()
         _store = None
+
+
+# Rate limiting storage (in-memory, for single instance; use Redis for distributed)
+_rate_limit_storage: dict[str, list[float]] = {}
+
+# Request size limit (10 MB)
+MAX_REQUEST_SIZE = 10 * 1024 * 1024
+
+# Rate limit: 100 requests per minute per IP
+RATE_LIMIT = 100
+RATE_WINDOW = 60  # seconds
+
+
+def _get_client_ip(request: Request) -> str:
+    """Extract client IP from request."""
+    forwarded = request.headers.get("X-Forwarded-For")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+async def _rate_limit_middleware(request: Request, call_next):
+    """Rate limiting middleware."""
+    if request.url.path.startswith("/health") or request.url.path.startswith("/ready"):
+        return await call_next(request)
+
+    client_ip = _get_client_ip(request)
+    now = time()
+
+    # Clean old entries
+    if client_ip in _rate_limit_storage:
+        _rate_limit_storage[client_ip] = [t for t in _rate_limit_storage[client_ip] if now - t < RATE_WINDOW]
+    else:
+        _rate_limit_storage[client_ip] = []
+
+    if len(_rate_limit_storage[client_ip]) >= RATE_LIMIT:
+        return JSONResponse(
+            status_code=429,
+            content={"error": {"code": "RATE_LIMITED", "message": "Too many requests. Please slow down."}},
+            headers={"Retry-After": str(RATE_WINDOW)},
+        )
+
+    _rate_limit_storage[client_ip].append(now)
+    return await call_next(request)
+
+
+async def _request_size_middleware(request: Request, call_next):
+    """Request size limit middleware."""
+    content_length = request.headers.get("content-length")
+    if content_length and int(content_length) > MAX_REQUEST_SIZE:
+        return JSONResponse(
+            status_code=413,
+            content={"error": {"code": "PAYLOAD_TOO_LARGE", "message": f"Request body exceeds {MAX_REQUEST_SIZE} bytes limit."}},
+        )
+    return await call_next(request)
 
 
 def create_app() -> FastAPI:
@@ -117,6 +204,10 @@ def create_app() -> FastAPI:
     # Install exception handlers for consistent error envelopes
     install_exception_handlers(application)
 
+    # Add middleware (order matters: size limit first, then rate limit)
+    application.middleware("http")(_request_size_middleware)
+    application.middleware("http")(_rate_limit_middleware)
+
     # Include routers
     application.include_router(health_api.router)
     application.include_router(enrollment_api.router)
@@ -131,6 +222,7 @@ def create_app() -> FastAPI:
     application.include_router(approvals_api.router)
     application.include_router(objectives_api.router)
     application.include_router(system_api.router)
+    application.include_router(paperclip_api.router)
 
     return application
 
