@@ -1,4 +1,9 @@
-# Tooling dependency for scripts/validate_contracts.py (structural contract check).
+# Tooling dependencies for repository scripts.
 #
-# Exact version resolved on 2026-11-24.
+# validate_contracts.py needs PyYAML; canvas-docs-generator.py needs Jinja2 and
+# optionally Markdown (HTML rendering) and WeasyPrint (PDF export).
 PyYAML==6.0.4
+Jinja2==3.1.6
+Markdown==3.7
+# Optional: PDF export for reports (needs native libs; install separately)
+# WeasyPrint==63.1
