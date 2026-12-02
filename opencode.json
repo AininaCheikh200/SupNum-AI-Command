@@ -19,7 +19,7 @@
         "type": "local",
         "command": ["canvas-mcp-server"],
         "environment": {
-          "CANVAS_URL": "{env:CANVAS_URL}",
+          "CANVAS_API_URL": "{env:CANVAS_API_URL}",
           "CANVAS_API_TOKEN": "{env:CANVAS_API_TOKEN}"
         },
         "disabled": true
@@ -27,7 +27,12 @@
       "figma": {
         "type": "remote",
         "url": "https://mcp.figma.com/mcp",
-        "disabled": true
+        "disabled": false
+      },
+      "playwright": {
+        "type": "local",
+        "command": ["npx", "-y", "@playwright/mcp@latest"],
+        "disabled": false
       }
     }
   }
