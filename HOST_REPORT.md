@@ -51,7 +51,7 @@ Power note recorded at inventory time: machine was on battery (54%). Sleep on AC
 | LiteLLM liveness | `docker exec … /health/liveliness` | **200 OK**, container `healthy` |
 | LiteLLM alias call | `POST /v1/chat/completions` `model=low-cost-general` | reply **`SUPNUM OK`**, `cost=0` (free model) |
 | OpenHands liveness | `GET http://127.0.0.1:3001/health` | **`OK`** |
-| OpenHands via worker | paperclip job `job_35106838497b688e85a789a0` | adapter failed; **local fallback** ran (see §5a) |
+| OpenHands via worker | paperclip jobs `job_6ec03f3bb4fd900c75b4c890`, `job_4851bf26861d6a620d811f75` | OpenHands conversation + sandbox **started**; free model produced no usable action, so the job timed out and ran via **local-fallback** (now labelled correctly) — see §5a |
 | UI dashboard | `GET http://127.0.0.1:3000` | HTTP 200, title `SUPNUM AI COMMAND` |
 | UI health proxy | `GET /api/health` | `{"status":"ok","service":"supnum-command-ui","bridge_configured":true}` |
 | OpenRouter key | `GET https://openrouter.ai/api/v1/key` | **valid**, free tier, `usage=0` |
@@ -131,10 +131,19 @@ The worker leased the job, cloned the repo, ran pytest, and reported completion.
   3. OpenHands publishes no host port, so the host worker could not reach it. Added a **loopback-only** `127.0.0.1:3001:3000` mapping (never LAN/public).
 - **LiteLLM** is healthy and served a real free-tier completion:
   `model=low-cost-general`, reply `SUPNUM OK`, `cost=0`, `24` prompt + `51` completion tokens.
-- **OpenHands** container is up and `/health` returns `OK` on `127.0.0.1:3001`.
-- **OpenHands needs settings before it will start a conversation.** The first probe returned `400 {"msg_id":"CONFIGURATION$SETTINGS_NOT_FOUND"}`. Writing settings via `POST /api/settings` (model `openai/coding-fast`, base URL `http://litellm:4000`, the LiteLLM master key) fixed it: a conversation then started with `HTTP 200` and a `conversation_id`. Settings live in the `openhands_state` volume, so this survives restarts.
-- **Worker adapter bug found and fixed.** The adapter posted `{"initial_message": ...}` but OpenHands 0.59 expects `initial_user_msg` (`InitSessionRequest`), so every attempt returned 422 and raised `RuntimeError: Failed to start OpenHands conversation - no compatible endpoint found`. `_start_conversation` now sends `initial_user_msg` (keeping the older keys as fallbacks), `_monitor_execution` polls until `STOPPED`/`ERROR`/`ARCHIVED` instead of returning on the first 200, and `_parse_result` understands the conversation payload. Worker tests still pass (`129 passed`, ruff clean).
-- **Full OpenHands job run is not yet verified end-to-end:** the conversation sits at `STATUS$STARTING_RUNTIME` while Docker pulls `ghcr.io/all-hands-ai/runtime:latest` (~GBs). Until that finishes, the earlier paperclip job `job_35106838497b688e85a789a0` remains **local-fallback** evidence only; the bridge labels it `execution_mode: openhands` even though the fallback executed it. Do not read that job as OpenHands evidence.
+- **Full OpenHands job run: infrastructure verified, task execution not.** With the pinned runtime image, the chain works up to a live agent:
+  - worker creates the conversation (`initial_user_msg`, HTTP 200),
+  - OpenHands starts a sandbox container `openhands-runtime-<conversation-id>`,
+  - conversation status goes `STARTING` → `RUNNING` (`STATUS$READY`),
+  - the adapter polls until its time limit, then falls back.
+  What failed is the model step: with the free `low-cost-general`/`coding-fast` aliases the agent emitted an **empty message** and never called a tool, so the job ran out its time limit and the local fallback executed `pytest --collect-only`. Real evidence:
+  - `job_6ec03f3bb4fd900c75b4c890` — 906 s, `Mode: openhands`, status succeeded **via fallback**
+  - `job_4851bf26861d6a620d811f75` — 95 s, `Mode: local-fallback`, `execution_mode: local-fallback`
+  No paid model was used. A capable (paid or higher-quota) model is required before an OpenHands-authored change can be demonstrated.
+- **Lease renewal was broken and is fixed.** The bridge's `POST /v1/workers/jobs/{id}/renew` returned `JobActionResponse` without `lease_expires_at`, so the worker logged `lease renewal did not return lease_expires_at` every cycle; it also rotated the lease token unnecessarily. The endpoint now extends the existing lease and returns `lease_expires_at`. Verified live: `Renewed lease for job job_6ec03f3bb4fd900c75b4c890 until …`.
+- **Settings were lost on container recreate.** OpenHands stores settings under `FILE_STORE_PATH=/.openhands`, but the volume was mounted at `/home/openhands/.openhands`. Mount corrected to `/.openhands`; settings now survive restarts.
+- **OpenHands/runtime images pinned** (`openhands:0.59.0`, `runtime:0.59.0-nikolaik`); the floating `latest` runtime image has a different entrypoint (`micromamba` vs `miniforge3`) and fails to boot the sandbox.
+- **Fallback was mislabelled.** The bridge used to report every `mode=openhands` job as `execution_mode: openhands` even when the local fallback ran it. The worker now reports `openhands` or `local-fallback` truthfully (verified on `job_4851bf26861d6a620d811f75`).
 
 ---
 

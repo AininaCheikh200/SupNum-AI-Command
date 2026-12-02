@@ -44,7 +44,9 @@ services:
       SANDBOX_RUNTIME_CONTAINER_IMAGE: ghcr.io/all-hands-ai/runtime:0.59.0-nikolaik
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - openhands_state:/home/openhands/.openhands
+      # OpenHands stores settings under FILE_STORE_PATH (/.openhands), not the
+      # container user's home. Mounting the home dir lost settings on recreate.
+      - openhands_state:/.openhands
     # Loopback-only so the host worker adapter can reach OpenHands.
     # Never binds to the LAN or the internet.
     ports:
