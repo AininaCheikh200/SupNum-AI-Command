@@ -1,0 +1,160 @@
+{
+  "$comment": "DONNÉES DE DÉMONSTRATION. Fichier reconstitué pour la démo NightShift : les deux produits fournis par l'organisation (chaussettes, vélo gravel) sont ici recréés à partir du brief, les trois autres sont des ajouts de démonstration. Aucun prix ni caractéristique n'est officiel Decathlon.",
+  "version": 1,
+  "currency": "EUR",
+  "products": [
+    {
+      "id": "chaussettes-run-500",
+      "name": "Chaussettes de running Run 500",
+      "brand": "Kalenji",
+      "category": "chaussettes",
+      "sport": "course à pied",
+      "price": 9.99,
+      "audienceHint": "beginner",
+      "shortDescription": "Des chaussettes douces qui tiennent le pied au chaud sans serrer, pour courir tranquille.",
+      "longDescription": "Tissées en maille respirante, les Run 500 accompagnent vos premières sorties. La semelle épaisse sous le talon amortit chaque appui, la bande de maintien garde la chaussette en place et les coutures plates évitent les frottements. Un basique qui se lave souvent et sèche vite.",
+      "tags": ["confort", "quotidien", "respirant", "débutant"],
+      "usage": { "environment": "route", "intensity": "moderee", "context": "Sorties courtes, salle de sport, marche active" },
+      "illustration": { "kind": "socks", "hue": 18 },
+      "specs": [
+        { "label": "Matière", "value": "61 % coton, 36 % polyamide, 3 % élasthanne" },
+        { "label": "Hauteur de tige", "value": "9", "unit": "cm", "numeric": 9 },
+        { "label": "Coutures", "value": "Plates, sans épaisseur" },
+        { "label": "Amorti talon", "value": "4", "unit": "mm", "numeric": 4 },
+        { "label": "Entretien", "value": "Lavage 30 °C, séchage à l'air" }
+      ],
+      "data": {
+        "footLengthMinCm": 22,
+        "footLengthMaxCm": 30,
+        "cushioning": 45,
+        "comfort": 62,
+        "pairsPerWeek": 3,
+        "weightG": 42
+      }
+    },
+    {
+      "id": "velo-gravel-van-rysel",
+      "name": "Vélo Gravel GRVL AF 1",
+      "brand": "Van Rysel",
+      "category": "vélo",
+      "sport": "gravel",
+      "price": 1499,
+      "audienceHint": "expert",
+      "shortDescription": "Un gravel alu à géométrie endurance, pensé pour avaler les chemins sans renoncer au bitume.",
+      "longDescription": "Cadre aluminium hydroformé, fourche carbone, transmission 1×10 et freins à disque hydrauliques : le GRVL AF 1 est un couteau suisse pour les longues sorties mixtes. Sa géométrie relevée tient la distance, ses passages de roues acceptent des pneus de 45 mm et ses œillets accueillent sacoches et garde-boue. Un vélo qui demande un peu de méthode pour être réglé à sa main.",
+      "tags": ["technique", "endurance", "tout-terrain", "expert", "aventure"],
+      "usage": { "environment": "gravel", "intensity": "intense", "context": "Sorties 2 à 6 h, chemins, pistes et routes secondaires" },
+      "illustration": { "kind": "bike", "hue": 205 },
+      "specs": [
+        { "label": "Cadre", "value": "Aluminium 6061 hydroformé" },
+        { "label": "Fourche", "value": "Carbone, œillets porte-bagages" },
+        { "label": "Transmission", "value": "1×10, mono plateau 40 dents" },
+        { "label": "Cassette", "value": "11–36 dents, 10 vitesses" },
+        { "label": "Freins", "value": "Disque hydraulique 160 mm" },
+        { "label": "Pneus", "value": "40, tubeless ready", "unit": "mm", "numeric": 40 },
+        { "label": "Poids", "value": "10,4", "unit": "kg", "numeric": 10.4 },
+        { "label": "Poids max. cycliste", "value": "120", "unit": "kg", "numeric": 120 },
+        { "label": "Garde au sol", "value": "78", "unit": "cm", "numeric": 78 }
+      ],
+      "data": {
+        "bikeWeightKg": 10.4,
+        "tyreWidthMm": 40,
+        "chainring": 40,
+        "cassette": [11, 13, 15, 17, 19, 21, 24, 28, 32, 36],
+        "wheelCircumferenceM": 2.15,
+        "comfort": 45,
+        "maxRiderWeightKg": 120
+      }
+    },
+    {
+      "id": "ballon-kipsta-first-kick",
+      "name": "Ballon de football First Kick 100",
+      "brand": "Kipsta",
+      "category": "ballon",
+      "sport": "football",
+      "price": 7.99,
+      "audienceHint": "kid",
+      "shortDescription": "Un ballon tout simple, solide et bien rond, pour les premières frappes dans le jardin.",
+      "longDescription": "Le First Kick 100 est fait pour être frappé, tombé, oublié dehors. Sa surface PVC résiste aux terrains caillouteux et sa vessie butyle garde la pression plusieurs semaines. Léger et maniable, il pardonne les gestes maladroits et donne envie de recommencer.",
+      "tags": ["enfant", "débutant", "solide", "jardin", "accessible"],
+      "usage": { "environment": "terrain", "intensity": "moderee", "context": "Jardin, cour d'école, premier club" },
+      "illustration": { "kind": "ball", "hue": 96 },
+      "specs": [
+        { "label": "Taille", "value": "3", "numeric": 3 },
+        { "label": "Diamètre", "value": "21", "unit": "cm", "numeric": 21 },
+        { "label": "Poids", "value": "290", "unit": "g", "numeric": 290 },
+        { "label": "Pression", "value": "0,6 à 0,9", "unit": "bar" },
+        { "label": "Surface", "value": "PVC résistant à l'abrasion" },
+        { "label": "Vessie", "value": "Butyle" }
+      ],
+      "data": {
+        "weightG": 290,
+        "diameterCm": 21,
+        "pressureMinBar": 0.6,
+        "pressureMaxBar": 0.9,
+        "comfort": 70
+      }
+    },
+    {
+      "id": "tente-quechua-mh100",
+      "name": "Tente 2 places MH100 Fresh&Black",
+      "brand": "Quechua",
+      "category": "tente",
+      "sport": "randonnée",
+      "price": 79.99,
+      "audienceHint": "beginner",
+      "shortDescription": "Une tente deux places qui monte en cinq minutes et garde la nuit fraîche, même en plein été.",
+      "longDescription": "Deux arceaux, quatre sardines, un double-toit : la MH100 se monte sans notice. Sa toile Fresh&Black filtre la lumière et limite la chaleur, pratique pour une sieste ou une grasse matinée au camping. Imperméable jusqu'à 2 000 mm, elle tient une averse de passage mais n'est pas faite pour la haute montagne.",
+      "tags": ["camping", "famille", "facile", "débutant", "étanche"],
+      "usage": { "environment": "montagne", "intensity": "calme", "context": "Camping, week-end, festival, premier bivouac" },
+      "illustration": { "kind": "tent", "hue": 145 },
+      "specs": [
+        { "label": "Capacité", "value": "2", "unit": "places", "numeric": 2 },
+        { "label": "Poids", "value": "4,2", "unit": "kg", "numeric": 4.2 },
+        { "label": "Imperméabilité", "value": "2 000", "unit": "mm", "numeric": 2000 },
+        { "label": "Montage", "value": "2 arceaux, 5 min" },
+        { "label": "Arceaux", "value": "2", "numeric": 2 },
+        { "label": "Sardines", "value": "4", "numeric": 4 },
+        { "label": "Dimensions intérieures", "value": "210 × 140", "unit": "cm" },
+        { "label": "Habitacle", "value": "Double-toit, aérations hautes" }
+      ],
+      "data": {
+        "capacity": 2,
+        "weightKg": 4.2,
+        "waterproofMm": 2000,
+        "comfort": 55,
+        "packedLengthCm": 60
+      }
+    },
+    {
+      "id": "kayak-itiwit-100",
+      "name": "Kayak gonflable 1 place 100",
+      "brand": "Itiwit",
+      "category": "kayak",
+      "sport": "paddle",
+      "price": 249.99,
+      "audienceHint": "sportif",
+      "shortDescription": "Un kayak qui tient dans le coffre et se gonfle en dix minutes pour partir sur l'eau calme.",
+      "longDescription": "Trois boudins, un plancher haute pression et une dérive amovible : le Kayak 100 se range dans un sac de 80 litres et se met à l'eau sans remorque. Stable et rassurant, il vise les balades en lac, en rivière lente et en bord de mer abrité. Il demande un peu de méthode pour le gonflage et le séchage.",
+      "tags": ["eau", "balade", "gonflable", "transportable", "sportif"],
+      "usage": { "environment": "eau", "intensity": "moderee", "context": "Lac, rivière lente, bord de mer abrité" },
+      "illustration": { "kind": "kayak", "hue": 188 },
+      "specs": [
+        { "label": "Longueur", "value": "330", "unit": "cm", "numeric": 330 },
+        { "label": "Largeur", "value": "80", "unit": "cm", "numeric": 80 },
+        { "label": "Poids", "value": "12,5", "unit": "kg", "numeric": 12.5 },
+        { "label": "Charge max.", "value": "120", "unit": "kg", "numeric": 120 },
+        { "label": "Pression", "value": "0,1", "unit": "bar", "numeric": 0.1 },
+        { "label": "Matériau", "value": "PVC haute densité, plancher drop-stitch" },
+        { "label": "Sac de transport", "value": "80", "unit": "L", "numeric": 80 }
+      ],
+      "data": {
+        "lengthCm": 330,
+        "weightKg": 12.5,
+        "maxLoadKg": 120,
+        "comfort": 50,
+        "pressureBar": 0.1
+      }
+    }
+  ]
+}
