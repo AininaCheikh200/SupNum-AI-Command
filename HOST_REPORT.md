@@ -50,6 +50,8 @@ Power note recorded at inventory time: machine was on battery (54%). Sleep on AC
 | Router state | `GET /v1/models/router` | `daily_cap=9000 requests_today=2` |
 | UI dashboard | `GET http://127.0.0.1:3000` | HTTP 200, title `SUPNUM AI COMMAND` |
 | UI health proxy | `GET /api/health` | `{"status":"ok","service":"supnum-command-ui","bridge_configured":true}` |
+| OpenRouter key | `GET https://openrouter.ai/api/v1/key` | **valid**, free tier, `usage=0` |
+| Free model call | `POST https://openrouter.ai/api/v1/chat/completions` (`liquid/lfm-3-1.7b:free`) | HTTP 200, `17` in / `20` out tokens (content empty at `max_tokens=20`); later free calls returned **429** (free-tier rate limit) |
 | Canvas renderer | `python scripts/canvas-docs-generator.py --help` | usage printed, exits 0 |
 
 Dependency install notes:
@@ -111,7 +113,7 @@ The worker leased the job, cloned the repo, ran pytest, and reported completion.
 | Canvas MCP connection / real report | No `CANVAS_API_TOKEN` / `CANVAS_API_URL` | `canvas-lms` left `disabled: true`; sample report is labelled |
 | Figma MCP live connection | OAuth needs an interactive `/mcps` sign-in | server is enabled but `mcp list` shows *needs authentication* |
 | LiteLLM + OpenHands live | Docker Desktop is installed but WSL2 needs the pending reboot; the policy has no permissive fallback | jobs ran in **local** mode only; `execution_ready=false` on the worker |
-| Paid provider calls | No `OPENROUTER_API_KEY`; only heuristic routing was exercised | no model completion was made; router returned an alias only |
+| Paid provider calls | Only a free-tier model was exercised; the free tier returned 429 after the first call | no paid model was used; LiteLLM gateway still not deployed |
 | Second physical worker | No second laptop available | token + commands prepared, not executed |
 | Cross-device LAN reachability | Firewall rule declined by operator | bridge is local-only for now |
 | Aider CLI | Python 3.14/numpy build failure | optional; skipped |
@@ -220,9 +222,11 @@ Required for full functionality (put them in `C:\Users\aaini\SupNum-AI-Command\.
 
 | Variable | Purpose | Where to get it |
 |---|---|---|
-| `OPENROUTER_API_KEY` | free-model calls / real agent work | <https://openrouter.ai/keys> (no card) |
+| `OPENROUTER_API_KEY` | free-model calls / real agent work | **provided and verified 2026-12-02** (free tier) |
 | `CANVAS_API_URL` | Canvas base URL (canvas-mcp appends `/api/v1`) | your school's Canvas URL |
 | `CANVAS_API_TOKEN` | read-only Canvas access | Canvas → Account → Settings → New Access Token |
+
+> **Security:** the OpenRouter key was shared in chat during setup, so treat it as exposed. Rotate it at <https://openrouter.ai/keys> after setup and update `.env`. It is stored only in the gitignored `.env`, never in Git.
 
 Optional fallbacks: `GOOGLE_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `MISTRAL_API_KEY`, `CEREBRAS_API_KEY`, `HF_TOKEN`, `TAILSCALE_AUTH_KEY`.
 
