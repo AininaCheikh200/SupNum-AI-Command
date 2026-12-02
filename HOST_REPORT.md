@@ -20,11 +20,11 @@ No secret values appear in this report or in Git. `.env` and `apps/command-ui/.e
 | Figma MCP | **Connected** | `opencode mcp list` → `✓ figma connected`; OAuth completed via `/mcps` |
 | Canvas LMS MCP | **Installed, disabled** | `canvas-mcp-1.19.0`; needs `CANVAS_API_URL` + `CANVAS_API_TOKEN` |
 | Docker Desktop | **Running** | engine 29.10.1; WSL2 default distro `docker-desktop` (version 2) |
-| LiteLLM gateway | **Deploying** | compose profile `llm` (see §5 for final state) |
-| OpenHands runtime | **Deploying** | compose profile `agents` (see §5 for final state) |
+| LiteLLM gateway | **Running, healthy** | internal only; `http://litellm:4000` on the compose network (no host port) |
+| OpenHands runtime | **Running** | `http://127.0.0.1:3001` (loopback only); sandbox runtime image still pulling |
 | Tailscale | **Not installed** | optional; local-only networking chosen |
 
-Ports 8787 and 3000 are occupied by our own services. LiteLLM/OpenHands publish **no host ports** by design, so `127.0.0.1:4000` is not reachable from the host; verify them inside the compose network. Bridge and UI are bound to the machine; **no firewall rule was added** and no router port forwarding exists, so they are not exposed to other LAN devices yet.
+Ports 8787 and 3000 are occupied by our own services. LiteLLM publishes **no host port** by design, so `127.0.0.1:4000` is not reachable from the host; query it inside the compose network. OpenHands is mapped to **loopback only** (`127.0.0.1:3001`). Bridge and UI are bound to the machine; **no firewall rule was added** and no router port forwarding exists, so they are not exposed to other LAN devices yet.
 
 Power note recorded at inventory time: machine was on battery (54%). Sleep on AC is configured to **never**. Run the demos on AC power.
 
@@ -116,7 +116,7 @@ The worker leased the job, cloned the repo, ran pytest, and reported completion.
 |---|---|---|
 | Canvas MCP connection / real report | No `CANVAS_API_TOKEN` / `CANVAS_API_URL` | `canvas-lms` left `disabled: true`; sample report is labelled |
 | Figma MCP live connection | — | **now connected** (`✓ figma connected`); no design was read or written yet |
-| LiteLLM + OpenHands live | Compose images are being pulled at report time | see §5a for the verified outcome; earlier E2E used **local** mode |
+| LiteLLM + OpenHands live | LiteLLM is healthy and served a real call; OpenHands is up but its sandbox runtime image was still pulling | no OpenHands-executed job yet; earlier E2E used **local** mode |
 | Paid provider calls | Only a free-tier model was exercised; the free tier returned 429 after the first call | no paid model was used; LiteLLM gateway still not deployed |
 | Second physical worker | No second laptop available | token + commands prepared, not executed |
 | Cross-device LAN reachability | Firewall rule declined by operator | bridge is local-only for now |
@@ -132,11 +132,9 @@ The worker leased the job, cloned the repo, ran pytest, and reported completion.
 - **LiteLLM** is healthy and served a real free-tier completion:
   `model=low-cost-general`, reply `SUPNUM OK`, `cost=0`, `24` prompt + `51` completion tokens.
 - **OpenHands** container is up and `/health` returns `OK` on `127.0.0.1:3001`.
-- **OpenHands job through the worker did NOT use OpenHands.** The worker adapter posts `{"initial_message": ...}`, but the current OpenHands API expects `initial_user_msg` (`InitSessionRequest`), so every attempt returned 422 and the adapter raised:
-  `RuntimeError: Failed to start OpenHands conversation - no compatible endpoint found`.
-  The executor then ran the **local fallback** (`1 passed`). Caveat: the bridge result labels this job `execution_mode: openhands` even though the fallback executed it — do not read that job as OpenHands evidence. The exact failure is in `C:\supnum\logs\worker1.log`.
-
-This is recorded as a real integration gap, not a success.
+- **OpenHands needs settings before it will start a conversation.** The first probe returned `400 {"msg_id":"CONFIGURATION$SETTINGS_NOT_FOUND"}`. Writing settings via `POST /api/settings` (model `openai/coding-fast`, base URL `http://litellm:4000`, the LiteLLM master key) fixed it: a conversation then started with `HTTP 200` and a `conversation_id`. Settings live in the `openhands_state` volume, so this survives restarts.
+- **Worker adapter bug found and fixed.** The adapter posted `{"initial_message": ...}` but OpenHands 0.59 expects `initial_user_msg` (`InitSessionRequest`), so every attempt returned 422 and raised `RuntimeError: Failed to start OpenHands conversation - no compatible endpoint found`. `_start_conversation` now sends `initial_user_msg` (keeping the older keys as fallbacks), `_monitor_execution` polls until `STOPPED`/`ERROR`/`ARCHIVED` instead of returning on the first 200, and `_parse_result` understands the conversation payload. Worker tests still pass (`129 passed`, ruff clean).
+- **Full OpenHands job run is not yet verified end-to-end:** the conversation sits at `STATUS$STARTING_RUNTIME` while Docker pulls `ghcr.io/all-hands-ai/runtime:latest` (~GBs). Until that finishes, the earlier paperclip job `job_35106838497b688e85a789a0` remains **local-fallback** evidence only; the bridge labels it `execution_mode: openhands` even though the fallback executed it. Do not read that job as OpenHands evidence.
 
 ---
 
@@ -264,6 +262,7 @@ After adding `OPENROUTER_API_KEY`, re-check routing with `POST /v1/models/route`
 - `opencode.json`: added the Playwright MCP server; enabled the Figma remote MCP; fixed the Canvas MCP environment to use `CANVAS_API_URL` (the name `canvas-mcp-server` actually reads) instead of `CANVAS_URL`.
 - `.env.example`: documented `CANVAS_API_URL` alongside `CANVAS_URL`.
 - `infra/docker-compose.integrations.yaml`: fixed the LiteLLM config mount path (`./infra/litellm/config.yaml`); added a loopback-only OpenHands port (`127.0.0.1:3001:3000`).
+- `compose.yaml`: replaced the bridge healthcheck's `wget` (absent from the slim image) with a Python `urllib` probe, so the container reports healthy.
 - `HOST_REPORT.md`: this file.
 
 No secrets, `.env` files, reports, or worker data were staged or committed.
