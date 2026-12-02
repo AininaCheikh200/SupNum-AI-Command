@@ -286,78 +286,93 @@ class OpenHandsAdapter:
         return "\n\n".join(parts)
 
     async def _start_conversation(self, client, instruction: str) -> str:
-        """Start an OpenHands conversation and return conversation ID."""
-        # Try multiple API endpoints for compatibility
+        """Start an OpenHands conversation and return conversation ID.
+
+        OpenHands 0.59+ expects ``initial_user_msg`` (``InitSessionRequest``).
+        Older builds used ``initial_message`` / ``message``; keep those as
+        fallbacks so the adapter survives either API shape.
+        """
         endpoints = [
             "/api/conversations",
             "/conversations",
             "/api/v1/conversations",
         ]
+        payloads = [
+            {"initial_user_msg": instruction},
+            {"initial_message": instruction},
+            {"message": instruction},
+        ]
 
+        last_error = "no response"
         for endpoint in endpoints:
-            try:
-                response = await client.post(endpoint, json={"initial_message": instruction})
+            for payload in payloads:
+                try:
+                    response = await client.post(endpoint, json=payload)
+                except Exception as exc:  # network/transport failure
+                    last_error = f"{endpoint}: {type(exc).__name__}: {exc}"
+                    continue
+
                 if response.status_code in (200, 201):
                     data = response.json()
-                    return data.get("conversation_id") or data.get("id") or data.get("conversation_id")
-            except Exception:
-                continue
+                    conversation_id = data.get("conversation_id") or data.get("id")
+                    if conversation_id:
+                        return conversation_id
+                    last_error = f"{endpoint}: response had no conversation id"
+                else:
+                    last_error = (
+                        f"{endpoint} ({next(iter(payload))}) -> "
+                        f"HTTP {response.status_code}: {response.text[:200]}"
+                    )
 
-        # Fallback: try with different payload format
-        try:
-            response = await client.post("/api/conversations", json={"message": instruction})
-            if response.status_code in (200, 201):
-                data = response.json()
-                return data.get("conversation_id") or data.get("id")
-        except Exception:
-            pass
-
-        raise RuntimeError("Failed to start OpenHands conversation - no compatible endpoint found")
+        raise RuntimeError(f"Failed to start OpenHands conversation - {last_error}")
 
     async def _monitor_execution(self, client, conversation_id: str, timeout: int) -> ExecutionResult:
-        """Monitor OpenHands execution until completion or timeout."""
+        """Monitor OpenHands execution until it reaches a terminal state or times out."""
         start_time = time.time()
         poll_interval = 5
+        terminal_states = {"STOPPED", "ERROR", "ARCHIVED"}
 
         while time.time() - start_time < timeout:
-            try:
-                # Try multiple status endpoints
-                endpoints = [
-                    f"/api/conversations/{conversation_id}",
-                    f"/conversations/{conversation_id}",
-                    f"/api/v1/conversations/{conversation_id}",
-                ]
+            # Try multiple status endpoints
+            endpoints = [
+                f"/api/conversations/{conversation_id}",
+                f"/conversations/{conversation_id}",
+                f"/api/v1/conversations/{conversation_id}",
+            ]
 
-                for endpoint in endpoints:
-                    try:
-                        response = await client.get(endpoint)
-                        if response.status_code == 200:
-                            data = response.json()
-                            return self._parse_result(data)
-                    except Exception:
-                        continue
+            for endpoint in endpoints:
+                try:
+                    response = await client.get(endpoint)
+                except Exception as e:
+                    self.logger.warning("Error polling OpenHands: %s", e)
+                    continue
 
-                # Exponential backoff for polling
-                await asyncio.sleep(min(poll_interval * 2, 30))
+                if response.status_code != 200:
+                    continue
 
-            except Exception as e:
-                self.logger.warning("Error polling OpenHands: %s", e)
-                await asyncio.sleep(poll_interval)
+                data = response.json()
+                status = str(data.get("status") or "").upper()
+                if status in terminal_states:
+                    return self._parse_result(data)
+                # Conversation is alive; wait for the next poll.
+                break
+
+            await asyncio.sleep(poll_interval)
 
         # Timeout
         raise asyncio.TimeoutError(f"Execution exceeded {timeout}s")
 
     def _parse_result(self, data: Dict[str, Any]) -> ExecutionResult:
-        """Parse OpenHands result into structured format."""
-        result_data = data.get("result", {})
-        status = data.get("status", "running")
+        """Parse an OpenHands conversation payload into the worker result shape."""
+        result_data = data.get("result") or {}
+        status = str(data.get("status") or "RUNNING").upper()
 
-        if status == "failed":
+        if status in ("ERROR", "FAILED"):
             return ExecutionResult(
                 success=False,
-                summary=data.get("error", "OpenHands execution failed"),
+                summary=data.get("error") or data.get("message") or "OpenHands execution failed",
                 changed_files=[],
-                branch_ref=None,
+                branch_ref=data.get("selected_branch"),
                 test_commands=[],
                 test_results={},
                 exit_codes=[],
@@ -368,10 +383,13 @@ class OpenHandsAdapter:
             )
 
         return ExecutionResult(
-            success=data.get("success", True),
-            summary=result_data.get("summary", "Task completed"),
+            success=data.get("success", status == "STOPPED"),
+            summary=result_data.get(
+                "summary",
+                f"OpenHands conversation {data.get('conversation_id', '')} finished with status {status}",
+            ),
             changed_files=result_data.get("changed_files", []),
-            branch_ref=result_data.get("branch_ref"),
+            branch_ref=result_data.get("branch_ref") or data.get("selected_branch"),
             test_commands=result_data.get("test_commands", []),
             test_results=result_data.get("test_results", {}),
             exit_codes=result_data.get("exit_codes", []),

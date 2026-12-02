@@ -55,6 +55,7 @@ class JobActionResponse(BaseModel):
     accepted: bool
     message: str | None = None
     status: str | None = None
+    lease_expires_at: str | None = None
 
 
 # ---------- Heartbeat ----------
@@ -350,12 +351,15 @@ def renew_job(
 
     from app.core import timeutil
 
-    new_lease_hash = secrets.token_hex(16)
+    # Extend the existing lease. Do NOT rotate the token: the worker keeps using
+    # the one it already holds, and rotating it would invalidate its next
+    # progress/complete call.
+    lease_token = job.get("lease_hash") or secrets.token_hex(16)
     new_lease_expires = timeutil.in_seconds(get_settings().lease_seconds)
 
     store.update_job(
         job_id,
-        lease_hash=new_lease_hash,
+        lease_hash=lease_token,
         lease_expires_at=new_lease_expires,
         status="running",
     )
@@ -364,6 +368,7 @@ def renew_job(
         accepted=True,
         message="Lease renewed",
         status="running",
+        lease_expires_at=new_lease_expires,
     )
 
 

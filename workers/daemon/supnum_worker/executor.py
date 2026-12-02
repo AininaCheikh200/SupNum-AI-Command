@@ -346,9 +346,11 @@ class JobExecutor:
         workspace = self.workspaces.prepare(job)
         progress("executing", "Delegating to OpenHands", 20)
 
+        actual_mode = "openhands"
         try:
             # Try OpenHands when configured; otherwise use the local fallback.
             result = None
+            actual_mode = "openhands"
             if self._openhands_executor is not None:
                 progress("executing", "Running via OpenHands", 30)
                 result = self._openhands_executor.execute_job(job.job_id, payload)
@@ -359,6 +361,7 @@ class JobExecutor:
                 fallback = self._local_fallback.execute_job(job.job_id, payload)
                 if fallback.success or result is None:
                     result = fallback
+                    actual_mode = "local-fallback"
                 elif fallback.error not in ("NO_REPOSITORY",):
                     # Keep the more informative OpenHands error, but log the fallback attempt.
                     self.logger.warning(
@@ -425,7 +428,10 @@ class JobExecutor:
             artifacts = []
 
         duration = round(time.monotonic() - started_monotonic, 3)
-        log_text = f"OpenHands execution for job {job.job_id}\nMode: openhands\nDuration: {duration}s\nStatus: {status}"
+        log_text = (
+            f"Execution for job {job.job_id}\n"
+            f"Mode: {actual_mode}\nDuration: {duration}s\nStatus: {status}"
+        )
 
         if failure_reason:
             log_text += f"\nFailure: {failure_reason}"
@@ -449,7 +455,7 @@ class JobExecutor:
                 "model_alias": job.model_alias,
                 "duration_seconds": duration,
                 "attempt": job.attempt,
-                "execution_mode": "openhands",
+                "execution_mode": actual_mode,
             },
             started_at=started_at,
             finished_at=utcnow_iso(),

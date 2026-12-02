@@ -19,7 +19,7 @@ services:
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       DATABASE_URL: ${LITELLM_DATABASE_URL:-}
     volumes:
-      - ./litellm/config.yaml:/app/config.yaml:ro
+      - ./infra/litellm/config.yaml:/app/config.yaml:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -32,17 +32,25 @@ services:
       start_period: 20s
 
   openhands:
-    image: ghcr.io/all-hands-ai/openhands:latest
+    # Pin to the version the runtime image tag is built for; `latest` drifts and
+    # then fails to launch the sandbox (`micromamba` path mismatch).
+    image: ghcr.io/all-hands-ai/openhands:0.59.0
     profiles: ["agents"]
     environment:
       # OpenHands talks to the gateway, never to a provider directly.
       LLM_BASE_URL: http://litellm:4000
       LLM_API_KEY: ${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY}
       LLM_MODEL: coding-fast
-      SANDBOX_RUNTIME_CONTAINER_IMAGE: ghcr.io/all-hands-ai/runtime:latest
+      SANDBOX_RUNTIME_CONTAINER_IMAGE: ghcr.io/all-hands-ai/runtime:0.59.0-nikolaik
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - openhands_state:/home/openhands/.openhands
+      # OpenHands stores settings under FILE_STORE_PATH (/.openhands), not the
+      # container user's home. Mounting the home dir lost settings on recreate.
+      - openhands_state:/.openhands
+    # Loopback-only so the host worker adapter can reach OpenHands.
+    # Never binds to the LAN or the internet.
+    ports:
+      - "127.0.0.1:3001:3000"
     depends_on:
       - litellm
     restart: unless-stopped
