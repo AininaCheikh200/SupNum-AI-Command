@@ -109,7 +109,33 @@ Playwright MCP (browser automation):
 Do NOT add a second agent orchestrator (CrewAI/LangGraph). The repo already
 defines the divisions and agents; adding one would split state.
 
-# PHASE 5 — LITELLM + OPENHANDS (only if Docker is available)
+# PHASE 4b - DESIGN TASTE & VISUAL QA
+Read apps/command-ui/AGENTS.md, design-system/AESTHETIC.md and docs/design-stack.md.
+Verify every model ID against the live catalog before adding it:
+  GET https://openrouter.ai/api/v1/models
+  Valid free design models: google/gemma-4-31b-it:free,
+  google/gemma-4-26b-a4b-it:free, nvidia/nemotron-3-ultra-550b-a55b:free.
+  Qwen3.8 27B (qwen/qwen3.8-27b) is PAID but cheap; there is no :free variant.
+  Never use qwen/qwen3.8-27b:free, cohere/north-mini-code:free or
+  thinkingmachines/inkling:free - they do not exist.
+Install the optional taste skill (do not block on failure):
+  npx skills add Leonxlnx/taste-skill
+Visual finish gate (required after any UI change):
+  cd apps/command-ui
+  npx playwright install chromium     # if missing
+  npm run build && npm run start &    # if not already running
+  npm run visual:qa                   # desktop 1440 + mobile 390
+  Fix console errors, horizontal overflow and empty pages. Screenshots land in
+  artifacts/visual-qa/.
+Optional motion/UI registries (install only if a component needs them; do not
+migrate the existing CSS token system):
+  npx shadcn@latest add button card dialog table tabs
+  npm install motion gsap @formkit/auto-animate lenis
+Prefer copy-in components (shadcn/Cult UI/Magic UI/Aceternity) over new opaque
+packages. If vision-design is available, ask it to critique the screenshots and
+apply the top three fixes.
+
+# PHASE 5 - LITELLM + OPENHANDS (only if Docker is available)
   docker compose -f compose.yaml -f infra/docker-compose.integrations.yaml --profile llm up -d
   docker compose -f compose.yaml -f infra/docker-compose.integrations.yaml --profile agents up -d
 Verify:
@@ -193,6 +219,7 @@ If Docker + OpenHands are running, submit a second job with
   cd packages/agent-definitions && python -m pytest -q && cd ../..
   python -c "import json,yaml; json.load(open('opencode.json')); yaml.safe_load(open('infra/litellm/config.yaml')); print('config OK')"
   Test /health, /ready, /v1/system, /v1/models/route, /v1/models/router.
+  cd apps/command-ui && npm run visual:qa && cd ../..
   Test the Canvas report render.
   Test one worker job from Phase 9 and one second-worker job if available.
 Record the real pass/fail counts. If something fails, fix it or report it.
@@ -248,6 +275,7 @@ in the chat, or any key in Git.
 [ ] At least one real worker enrolled and a real job completed with evidence.
 [ ] Second worker instructions/token prepared.
 [ ] Random-project E2E passed with logs.
+[ ] Visual QA passed at 1440 and 390 (no console errors, no overflow).
 [ ] Canvas report generated and verified.
 [ ] HOST_REPORT.md written with real evidence and next steps.
 ```

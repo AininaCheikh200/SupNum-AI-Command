@@ -209,8 +209,29 @@ Trade-off: Jev adds one network hop (still fast) and uses a paid router credit;
 the local heuristic is free and ~0 ms. Default stays heuristic; switch to `jev`
 if you want a learned decision and have credits.
 
+## Design & frontend models (verified 2026-12-02)
+
+| Model | ID | Price | Use |
+|---|---|---|---|
+| Gemma 4 31B | `google/gemma-4-31b-it:free` | free | Vision critique, 262k ctx |
+| Gemma 4 26B A4B | `google/gemma-4-26b-a4b-it:free` | free | Faster vision fallback |
+| Nemotron 3 Ultra 550B | `nvidia/nemotron-3-ultra-550b-a55b:free` | free | 1M ctx design spec/architecture |
+| Qwen3.8 27B | `qwen/qwen3.8-27b` | paid-cheap | React/JSX implementation |
+| Qwen3 Coder Flash | `qwen/qwen3-coder-flash` | paid-cheap | Fast code edits |
+| Free router | `openrouter/free` | free | Never-stall fallback |
+
+**Important:** `qwen/qwen3.8-27b:free`, `cohere/north-mini-code:free` and
+`thinkingmachines/inkling:free` do **not** exist in the live catalog. Do not use
+those IDs. Verify any model with `GET https://openrouter.ai/api/v1/models`.
+
+New alias `design-code` = Qwen3.8 27B → Qwen3 Coder Flash → Gemma 4 31B free →
+`openrouter/free`. Design spec uses `reasoning-strong`; screenshot critique uses
+`vision-design`. See `docs/design-stack.md` for the full taste/registries/motion
+setup and the visual finish gate (`npm run visual:qa`).
+
 ## Related docs
 
+- `docs/design-stack.md` — design models, taste skills, UI registries, motion, visual QA
 - `docs/education-plans.md` — free student plans/credits (GitHub Pack, Azure $100, Figma Education, Copilot Student, …)
 - `docs/open-source-agents.md` — GitHub sweep of agent frameworks and MCP servers, with verdicts
 - `docs/networking-and-resilience.md` — same-Wi-Fi/Tailscale/offline worker setup and outage playbook

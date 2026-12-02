@@ -29,8 +29,18 @@
     "vision-design": {
       "preferred": { "provider": "openrouter", "model": "google/gemma-4-31b-it:free", "cost": "free" },
       "fallbacks": [
+        { "provider": "openrouter", "model": "google/gemma-4-26b-a4b-it:free", "cost": "free" },
         { "provider": "openrouter", "model": "nvidia/nemotron-3.5-super-vl:free", "cost": "free" },
-        { "provider": "openrouter", "model": "google/gemini-3-flash", "cost": "free-tier" }
+        { "provider": "google", "model": "gemini-3-flash", "cost": "free-tier" }
+      ]
+    },
+    "design-code": {
+      "notes": "Frontend implementation. Qwen3.8 27B is paid but cheap; Gemma is the free fallback.",
+      "preferred": { "provider": "openrouter", "model": "qwen/qwen3.8-27b", "cost": "paid-cheap" },
+      "fallbacks": [
+        { "provider": "openrouter", "model": "qwen/qwen3-coder-flash", "cost": "paid-cheap" },
+        { "provider": "openrouter", "model": "google/gemma-4-31b-it:free", "cost": "free" },
+        { "provider": "openrouter", "model": "openrouter/free", "cost": "free" }
       ]
     },
     "low-cost-general": {
