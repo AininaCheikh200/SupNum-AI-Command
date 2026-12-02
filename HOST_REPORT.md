@@ -15,16 +15,16 @@ No secret values appear in this report or in Git. `.env` and `apps/command-ui/.e
 |---|---|---|
 | Bridge (FastAPI) | **Running** | `http://0.0.0.0:8787`; logs `C:\supnum\logs\bridge.log`; DB `C:\supnum\data\bridge.db` |
 | Command UI (Next.js 16) | **Running** | `http://127.0.0.1:3000` (LAN `http://192.168.1.39:3000`); logs `C:\supnum\logs\ui.log` |
-| Worker 1 (this laptop) | **Running, idle** | `w_b1e4c78d45f4b02bf8ff5fe9`, data `C:\supnum\worker1`; logs `C:\supnum\logs\worker1.log` |
-| Playwright MCP | **Connected** | `opencode mcp list` → tools loaded in this session |
-| Figma MCP | **Configured, awaiting sign-in** | enabled in `opencode.json`; complete OAuth via `/mcps` |
+| Worker 1 (this laptop) | **Running, idle, execution-ready** | `w_a980c57b513864adf4f0bf0c`, data `C:\supnum\worker1`; Docker 29.10.1; logs `C:\supnum\logs\worker1.log` |
+| Playwright MCP | **Connected** | `opencode mcp list` → `✓ playwright connected` |
+| Figma MCP | **Connected** | `opencode mcp list` → `✓ figma connected`; OAuth completed via `/mcps` |
 | Canvas LMS MCP | **Installed, disabled** | `canvas-mcp-1.19.0`; needs `CANVAS_API_URL` + `CANVAS_API_TOKEN` |
-| Docker Desktop | **Installed, not started** | `C:\Program Files\Docker\Docker`; WSL2 features enabled, **reboot required** (DISM exit 3010) |
-| LiteLLM gateway | **Not deployed** | Waiting on Docker/WSL2 after reboot (see §5) |
-| OpenHands runtime | **Not deployed** | Waiting on Docker/WSL2 after reboot (see §5) |
+| Docker Desktop | **Running** | engine 29.10.1; WSL2 default distro `docker-desktop` (version 2) |
+| LiteLLM gateway | **Deploying** | compose profile `llm` (see §5 for final state) |
+| OpenHands runtime | **Deploying** | compose profile `agents` (see §5 for final state) |
 | Tailscale | **Not installed** | optional; local-only networking chosen |
 
-Ports 8787 and 3000 are occupied by our own services; 4000 is free. Bridge and UI are bound to the machine; **no firewall rule was added** and no router port forwarding exists, so they are not exposed to other LAN devices yet.
+Ports 8787 and 3000 are occupied by our own services. LiteLLM/OpenHands publish **no host ports** by design, so `127.0.0.1:4000` is not reachable from the host; verify them inside the compose network. Bridge and UI are bound to the machine; **no firewall rule was added** and no router port forwarding exists, so they are not exposed to other LAN devices yet.
 
 Power note recorded at inventory time: machine was on battery (54%). Sleep on AC is configured to **never**. Run the demos on AC power.
 
@@ -48,6 +48,10 @@ Power note recorded at inventory time: machine was on battery (54%). Sleep on AC
 | System | `GET /v1/system` | `workers.total=1 online=1 jobs=1` |
 | Model route | `POST /v1/models/route` | returned free-tier alias `coding-fast` (OpenRouter) with 4 fallbacks |
 | Router state | `GET /v1/models/router` | `daily_cap=9000 requests_today=2` |
+| LiteLLM liveness | `docker exec … /health/liveliness` | **200 OK**, container `healthy` |
+| LiteLLM alias call | `POST /v1/chat/completions` `model=low-cost-general` | reply **`SUPNUM OK`**, `cost=0` (free model) |
+| OpenHands liveness | `GET http://127.0.0.1:3001/health` | **`OK`** |
+| OpenHands via worker | paperclip job `job_35106838497b688e85a789a0` | adapter failed; **local fallback** ran (see §5a) |
 | UI dashboard | `GET http://127.0.0.1:3000` | HTTP 200, title `SUPNUM AI COMMAND` |
 | UI health proxy | `GET /api/health` | `{"status":"ok","service":"supnum-command-ui","bridge_configured":true}` |
 | OpenRouter key | `GET https://openrouter.ai/api/v1/key` | **valid**, free tier, `usage=0` |
@@ -111,12 +115,28 @@ The worker leased the job, cloned the repo, ran pytest, and reported completion.
 | Item | Why | Consequence |
 |---|---|---|
 | Canvas MCP connection / real report | No `CANVAS_API_TOKEN` / `CANVAS_API_URL` | `canvas-lms` left `disabled: true`; sample report is labelled |
-| Figma MCP live connection | OAuth needs an interactive `/mcps` sign-in | server is enabled but `mcp list` shows *needs authentication* |
-| LiteLLM + OpenHands live | Docker Desktop is installed but WSL2 needs the pending reboot; the policy has no permissive fallback | jobs ran in **local** mode only; `execution_ready=false` on the worker |
+| Figma MCP live connection | — | **now connected** (`✓ figma connected`); no design was read or written yet |
+| LiteLLM + OpenHands live | Compose images are being pulled at report time | see §5a for the verified outcome; earlier E2E used **local** mode |
 | Paid provider calls | Only a free-tier model was exercised; the free tier returned 429 after the first call | no paid model was used; LiteLLM gateway still not deployed |
 | Second physical worker | No second laptop available | token + commands prepared, not executed |
 | Cross-device LAN reachability | Firewall rule declined by operator | bridge is local-only for now |
 | Aider CLI | Python 3.14/numpy build failure | optional; skipped |
+
+### 5a. Docker / LiteLLM / OpenHands — what actually happened
+
+- **Docker Desktop** engine `29.10.1` is running; WSL2 default distro `docker-desktop` (v2).
+- **Compose fixes required to boot** (committed on this branch):
+  1. `infra/docker-compose.integrations.yaml` mounted `./litellm/config.yaml`, which Compose resolved against the repo root and created as an **empty directory** → LiteLLM crashed with `IsADirectoryError: '/app/config.yaml'`. Changed to `./infra/litellm/config.yaml`.
+  2. LiteLLM exits when `DATABASE_URL` is missing, so a `litellm` database was created in the compose Postgres and `LITELLM_DATABASE_URL` added to `.env` (gitignored).
+  3. OpenHands publishes no host port, so the host worker could not reach it. Added a **loopback-only** `127.0.0.1:3001:3000` mapping (never LAN/public).
+- **LiteLLM** is healthy and served a real free-tier completion:
+  `model=low-cost-general`, reply `SUPNUM OK`, `cost=0`, `24` prompt + `51` completion tokens.
+- **OpenHands** container is up and `/health` returns `OK` on `127.0.0.1:3001`.
+- **OpenHands job through the worker did NOT use OpenHands.** The worker adapter posts `{"initial_message": ...}`, but the current OpenHands API expects `initial_user_msg` (`InitSessionRequest`), so every attempt returned 422 and the adapter raised:
+  `RuntimeError: Failed to start OpenHands conversation - no compatible endpoint found`.
+  The executor then ran the **local fallback** (`1 passed`). Caveat: the bridge result labels this job `execution_mode: openhands` even though the fallback executed it — do not read that job as OpenHands evidence. The exact failure is in `C:\supnum\logs\worker1.log`.
+
+This is recorded as a real integration gap, not a success.
 
 ---
 
@@ -145,25 +165,20 @@ Invoke-RestMethod http://127.0.0.1:8787/ready
 Invoke-WebRequest http://127.0.0.1:3000 -UseBasicParsing
 ```
 
-### After the pending reboot (Docker Desktop / WSL2)
+### Docker Desktop / WSL2 (completed)
 
-Docker Desktop was installed and the `VirtualMachinePlatform` + `Microsoft-Windows-Subsystem-Linux` features were enabled (DISM exit **3010 = reboot required**). After rebooting:
-
-1. Launch **Docker Desktop** once and accept its licence (interactive, one time).
-2. Confirm the engine is up: `docker version` and `docker info`.
-3. Confirm WSL: `wsl --status` (if missing, run `wsl --install --no-distribution` again — the first attempt hit a transient download error).
-4. Restart Worker 1; its capability report should flip to `execution_ready=true`.
-5. Deploy the optional integrations:
+Docker Desktop is installed and running (engine `29.10.1`); the `VirtualMachinePlatform` + `Microsoft-Windows-Subsystem-Linux` features were enabled and the machine rebooted. `wsl --status` reports default distro `docker-desktop` (v2). To bring the stack back up:
 
 ```powershell
+# Docker Desktop must be running first
 cd C:\Users\aaini\SupNum-AI-Command
-docker compose -f compose.yaml -f infra/docker-compose.integrations.yaml --profile llm up -d
-docker compose -f compose.yaml -f infra/docker-compose.integrations.yaml --profile agents up -d
-Invoke-RestMethod http://127.0.0.1:4000/health/liveliness   # LiteLLM
-Invoke-RestMethod http://127.0.0.1:3000/health             # OpenHands (if mapped)
+docker compose -f compose.yaml -f infra/docker-compose.integrations.yaml --profile llm --profile agents up -d
+docker ps
+docker exec supnum-ai-command-integrations-litellm-1 python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness').read().decode())"
+Invoke-RestMethod http://127.0.0.1:3001/health   # OpenHands (loopback only)
 ```
 
-Until Docker is running, jobs must use `execution.mode = "local"`.
+If the `litellm` database is ever missing: `docker exec -e PGPASSWORD=$env:POSTGRES_PASSWORD supnum-ai-command-integrations-postgres-1 psql -U supnum -d postgres -c "CREATE DATABASE litellm"`.
 
 ---
 
@@ -248,6 +263,7 @@ After adding `OPENROUTER_API_KEY`, re-check routing with `POST /v1/models/route`
 
 - `opencode.json`: added the Playwright MCP server; enabled the Figma remote MCP; fixed the Canvas MCP environment to use `CANVAS_API_URL` (the name `canvas-mcp-server` actually reads) instead of `CANVAS_URL`.
 - `.env.example`: documented `CANVAS_API_URL` alongside `CANVAS_URL`.
+- `infra/docker-compose.integrations.yaml`: fixed the LiteLLM config mount path (`./infra/litellm/config.yaml`); added a loopback-only OpenHands port (`127.0.0.1:3001:3000`).
 - `HOST_REPORT.md`: this file.
 
 No secrets, `.env` files, reports, or worker data were staged or committed.

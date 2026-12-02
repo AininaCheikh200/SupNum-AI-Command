@@ -19,7 +19,7 @@ services:
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       DATABASE_URL: ${LITELLM_DATABASE_URL:-}
     volumes:
-      - ./litellm/config.yaml:/app/config.yaml:ro
+      - ./infra/litellm/config.yaml:/app/config.yaml:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -43,6 +43,10 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - openhands_state:/home/openhands/.openhands
+    # Loopback-only so the host worker adapter can reach OpenHands.
+    # Never binds to the LAN or the internet.
+    ports:
+      - "127.0.0.1:3001:3000"
     depends_on:
       - litellm
     restart: unless-stopped
