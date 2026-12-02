@@ -79,6 +79,7 @@ Branche : `Ainina200` · Worktree : `C:\Users\aaini\cameleon` · `main` jamais t
 - Kayak : la planification « météo/imperméabilité » n'avait pas de sens → nouveau calculateur
   `planPaddle` (vent, durée, charge) + tests ; le module `conditions` est limité à montagne/eau.
 - Libellés d'environnement clarifiés (« Plan d'eau », « Plein air »).
+- Mur d'accueil : cinq colonnes sur grand écran, les cinq produits tiennent sur une ligne.
 - README, DECISIONS et ce journal.
 
 **Preuves :** `npm run verify` → build OK, 47 tests, lint OK, 6 e2e ; captures revues une à une.
