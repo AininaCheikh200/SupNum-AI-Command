@@ -4,6 +4,7 @@ import platform
 
 from supnum_worker.platform_info import (
     DockerStatus,
+    _parse_vm_stat,
     collect_capabilities,
     normalize_arch,
     normalize_os,
@@ -45,6 +46,23 @@ def test_collect_capabilities_with_fake_docker(tmp_path):
     wire = report.to_wire()
     assert wire["os"] in ("windows", "linux", "macos", "freebsd", "unknown")
     assert "execution_ready" in wire
+
+
+def test_vm_stat_uses_reported_page_size():
+    output = (
+        "Mach Virtual Memory Statistics: (page size of 16384 bytes)\n"
+        "Pages free:                               100.\n"
+        "Pages inactive:                           100.\n"
+        "Pages speculative:                          0.\n"
+        "Pages purgeable:                            0.\n"
+    )
+    # 200 pages * 16 KiB = 3.125 MiB -> int truncates to 3 MB.
+    assert _parse_vm_stat(output) == 3
+
+
+def test_vm_stat_defaults_to_4k_pages():
+    output = "Pages free: 256.\nPages inactive: 256.\n"
+    assert _parse_vm_stat(output) == 2
 
 
 def test_collect_capabilities_without_docker(tmp_path):

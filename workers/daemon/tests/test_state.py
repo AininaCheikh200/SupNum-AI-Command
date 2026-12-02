@@ -73,6 +73,51 @@ def test_outbox_records_attempt_and_backoff(tmp_path):
     assert not outbox.is_due(reloaded)
 
 
+def test_outbox_paths_do_not_collide_after_sanitising(tmp_path):
+    outbox = Outbox(tmp_path)
+    first = OutboxItem(
+        kind="complete",
+        job_id="job:a",
+        lease_token="lease-a",
+        idempotency_key="idem-a",
+        payload={"job": "a"},
+    )
+    second = OutboxItem(
+        kind="complete",
+        job_id="job_a",
+        lease_token="lease-b",
+        idempotency_key="idem-b",
+        payload={"job": "b"},
+    )
+    outbox.enqueue(first)
+    outbox.enqueue(second)
+    assert outbox.count() == 2
+    assert {item.payload["job"] for item in outbox.list_pending()} == {"a", "b"}
+
+
+def test_outbox_removes_only_the_target_job(tmp_path):
+    outbox = Outbox(tmp_path)
+    first = OutboxItem(
+        kind="fail",
+        job_id="job:a",
+        lease_token="lease-a",
+        idempotency_key="idem-a",
+        payload={},
+    )
+    second = OutboxItem(
+        kind="fail",
+        job_id="job_a",
+        lease_token="lease-b",
+        idempotency_key="idem-b",
+        payload={},
+    )
+    outbox.enqueue(first)
+    outbox.enqueue(second)
+    outbox.remove(first)
+    remaining = outbox.list_pending()
+    assert [item.job_id for item in remaining] == ["job_a"]
+
+
 def test_outbox_quarantines_corrupt_entries(tmp_path):
     outbox = Outbox(tmp_path)
     outbox.directory.mkdir(parents=True)

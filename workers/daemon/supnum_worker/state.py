@@ -8,6 +8,7 @@ atomic (temp file + fsync + replace).
 from __future__ import annotations
 
 import calendar
+import hashlib
 import json
 import logging
 import os
@@ -193,8 +194,25 @@ class Outbox:
         self._lock = threading.RLock()
 
     def _path(self, job_id: str) -> Path:
+        # Sanitising alone is ambiguous ("a:b" and "a_b"), so include a digest.
+        # Without it, two pending results could overwrite each other and evidence
+        # for one job would be silently lost.
+        safe = _SAFE_JOB_ID.sub("_", job_id)[:96] or "job"
+        digest = hashlib.sha256(job_id.encode("utf-8")).hexdigest()[:16]
+        return self.directory / f"{safe}-{digest}.json"
+
+    def _legacy_path(self, job_id: str) -> Path:
         safe = _SAFE_JOB_ID.sub("_", job_id)[:128]
         return self.directory / f"{safe}.json"
+
+    def _find_path(self, job_id: str) -> Path:
+        path = self._path(job_id)
+        if path.is_file():
+            return path
+        legacy = self._legacy_path(job_id)
+        if legacy.is_file():
+            return legacy
+        return path
 
     def enqueue(self, item: OutboxItem) -> Path:
         with self._lock:
@@ -226,10 +244,11 @@ class Outbox:
 
     def remove(self, item: OutboxItem) -> None:
         with self._lock:
-            try:
-                self._path(item.job_id).unlink()
-            except FileNotFoundError:
-                pass
+            for path in (self._path(item.job_id), self._legacy_path(item.job_id)):
+                try:
+                    path.unlink()
+                except FileNotFoundError:
+                    pass
 
     def record_attempt(self, item: OutboxItem, error: Optional[str]) -> None:
         with self._lock:
@@ -239,9 +258,16 @@ class Outbox:
             item.next_attempt_at = time.strftime(
                 "%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + delay)
             )
-            path = self._path(item.job_id)
-            if path.is_file():
-                _atomic_write(path, json.dumps(item.to_dict(), indent=2).encode("utf-8"))
+            existing = self._find_path(item.job_id)
+            if existing.is_file():
+                # Migrate an old-format entry to the collision-safe name atomically.
+                target = self._path(item.job_id)
+                _atomic_write(target, json.dumps(item.to_dict(), indent=2).encode("utf-8"))
+                if existing != target:
+                    try:
+                        existing.unlink()
+                    except FileNotFoundError:
+                        pass
 
     def is_due(self, item: OutboxItem) -> bool:
         if not item.next_attempt_at:
@@ -253,7 +279,7 @@ class Outbox:
 
     def has(self, job_id: str) -> bool:
         with self._lock:
-            return self._path(job_id).is_file()
+            return self._find_path(job_id).is_file()
 
     def count(self) -> int:
         with self._lock:

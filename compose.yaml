@@ -1,0 +1,57 @@
+# SUPNUM AI COMMAND — Docker Compose (Phase 1 scaffold).
+# PostgreSQL is the initial durable service; the SUPNUM Bridge runs beside it.
+#
+# Private network only: no host ports are published, and the hub is never exposed
+# to the public internet (PROJECT_SPEC §2, §12, §13). Terminate private access via
+# the Phase 2 reverse proxy / Tailscale integration.
+#
+# Image tags are used here for the reproducible minor line; pin digests at
+# deployment freeze (PROJECT_SPEC §4.2). PostgreSQL state lives in the named
+# volume `pgdata`; keep repository volumes inside the WSL2 Linux filesystem.
+# **No default password**: POSTGRES_PASSWORD must be set via .env (e.g. openssl rand -hex 24).
+name: supnum-ai-command
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-supnum}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-supnum}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  bridge:
+    build:
+      context: ./services/bridge
+      dockerfile: Dockerfile
+    environment:
+      SUPNUM_ENV: ${SUPNUM_ENV:-development}
+      # Leave empty in Phase 1: GET /ready reports database=not_configured.
+      # When set, the bridge probes this DSN for readiness (driver required).
+      SUPNUM_DATABASE_URL: ${SUPNUM_DATABASE_URL:-}
+      SUPNUM_BRIDGE_PORT: ${SUPNUM_BRIDGE_PORT:-8787}
+      SUPNUM_LOG_LEVEL: ${SUPNUM_LOG_LEVEL:-info}
+      SUPNUM_BRIDGE_DB_PATH: ${SUPNUM_BRIDGE_DB_PATH:-/app/data/bridge.db}
+      SUPNUM_BRIDGE_ADMIN_TOKEN: ${SUPNUM_BRIDGE_ADMIN_TOKEN:-}
+      SUPNUM_ENROLLMENT_TOKEN: ${SUPNUM_ENROLLMENT_TOKEN:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8787/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  pgdata:

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "exaone": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "EXAONE",
+      "options": {
+        "baseURL": "https://api.exaone.ai/v1",
+        "apiKey": "{env:EXAONE_API_KEY}"
+      },
+      "models": {
+        "k-exaone_v2.5": { "name": "K-EXAONE 2.5" }
+      }
+    }
+  },
+  "mcp": {
+    "servers": {
+      "canvas-lms": {
+        "type": "local",
+        "command": ["canvas-mcp-server"],
+        "environment": {
+          "CANVAS_URL": "{env:CANVAS_URL}",
+          "CANVAS_API_TOKEN": "{env:CANVAS_API_TOKEN}"
+        },
+        "disabled": true
+      },
+      "figma": {
+        "type": "remote",
+        "url": "https://mcp.figma.com/mcp",
+        "disabled": true
+      }
+    }
+  }
+}

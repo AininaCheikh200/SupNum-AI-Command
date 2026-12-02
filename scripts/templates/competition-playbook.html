@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="toc no-print" id="toc">
+    <h3 class="font-semibold mb-3">Table of Contents</h3>
+    <div id="toc-links"></div>
+</div>
+
+<section class="mb-12">
+    <h2>Competition Overview</h2>
+    <div class="metric-grid">
+        <div class="metric-card">
+            <div class="metric-value">{{ event.name }}</div>
+            <div class="metric-label">Event</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value">{{ event.date }}</div>
+            <div class="metric-label">Date</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value">{{ event.duration }}</div>
+            <div class="metric-label">Duration</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value">{{ event.team_size }}</div>
+            <div class="metric-label">Team Size</div>
+        </div>
+    </div>
+</section>
+
+<section class="mb-12">
+    <h2>Team Structure</h2>
+    <div class="overflow-x-auto">
+        <table>
+            <thead>
+                <tr>
+                    <th>Role</th>
+                    <th>Name</th>
+                    <th>Division</th>
+                    <th>Contact</th>
+                    <th>Backup</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for member in team %}
+                <tr>
+                    <td>{{ member.role }}</td>
+                    <td>{{ member.name }}</td>
+                    <td>{{ member.division }}</td>
+                    <td>{{ member.contact }}</td>
+                    <td>{{ member.backup }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% if runbooks %}
+<section class="mb-12">
+    <h2>Runbooks</h2>
+    {% for runbook in runbooks %}
+    <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-4">
+        <h3 class="font-semibold">{{ runbook.title }}</h3>
+        <p class="text-slate-600 mt-1">{{ runbook.description }}</p>
+        <div class="mt-2 space-y-1">
+            {% for step in runbook.steps %}
+            <div class="flex gap-2">
+                <span class="badge badge-info">{{ loop.index }}</span>
+                <span>{{ step }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+</section>
+{% endif %}
+
+{% if checklists %}
+<section class="mb-12">
+    <h2>Checklists</h2>
+    {% for checklist in checklists %}
+    <div class="bg-white border border-slate-200 rounded-lg p-4 mb-4">
+        <h3 class="font-semibold mb-2">{{ checklist.title }}</h3>
+        <ul class="space-y-1">
+            {% for item in checklist.items %}
+            <li class="flex items-center gap-2">
+                <input type="checkbox" class="w-4 h-4 text-primary rounded">
+                <span>{{ item }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

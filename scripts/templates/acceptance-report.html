@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="toc no-print" id="toc">
+    <h3 class="font-semibold mb-3">Table of Contents</h3>
+    <div id="toc-links"></div>
+</div>
+
+<section class="mb-12">
+    <h2>Acceptance Summary</h2>
+    <div class="metric-grid">
+        <div class="metric-card">
+            <div class="metric-value">{{ summary.total }}</div>
+            <div class="metric-label">Total Criteria</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value text-green-600">{{ summary.passed }}</div>
+            <div class="metric-label">Passed</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value text-red-600">{{ summary.failed }}</div>
+            <div class="metric-label">Failed</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value text-yellow-600">{{ summary.pending }}</div>
+            <div class="metric-label">Pending</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value">{{ summary.coverage }}%</div>
+            <div class="metric-label">Coverage</div>
+        </div>
+    </div>
+</section>
+
+<section class="mb-12">
+    <h2>Criteria Details</h2>
+    <div class="overflow-x-auto">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Criterion</th>
+                    <th>Category</th>
+                    <th>Status</th>
+                    <th>Evidence</th>
+                    <th>Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for criterion in criteria %}
+                <tr>
+                    <td>{{ criterion.id }}</td>
+                    <td>{{ criterion.description }}</td>
+                    <td>{{ criterion.category }}</td>
+                    <td><span class="badge badge-{{ criterion.status }}">{{ criterion.status }}</span></td>
+                    <td>{{ criterion.evidence }}</td>
+                    <td>{{ criterion.notes }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% if failed_details %}
+<section class="mb-12">
+    <h2>Failed Criteria Analysis</h2>
+    {% for item in failed_details %}
+    <div class="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
+        <h3 class="font-semibold text-red-800">{{ item.id }}: {{ item.description }}</h3>
+        <p class="text-red-700 mt-1">{{ item.failure_reason }}</p>
+        {% if item.remediation %}
+        <p class="mt-2 text-sm"><strong>Remediation:</strong> {{ item.remediation }}</p>
+        {% endif %}
+    </div>
+    {% endfor %}
+</section>
+{% endif %}
+
+{% for section in sections %}
+<section id="{{ section.id }}" class="mb-12">
+    <h2>{{ section.title }}</h2>
+    {{ section.content|markdown }}
+    {% for child in section.children %}
+    <h3 id="{{ child.id }}">{{ child.title }}</h3>
+    {{ child.content|markdown }}
+    {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}

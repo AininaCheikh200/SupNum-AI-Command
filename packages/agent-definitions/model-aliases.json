@@ -1,0 +1,61 @@
+{
+  "version": "1.0.0",
+  "updated": "2026-12-01",
+  "notes": "Alias -> concrete model. Prefer free tiers first; fall back to the cheapest capable paid model. Verify availability before the event.",
+  "aliases": {
+    "reasoning-strong": {
+      "preferred": { "provider": "openrouter", "model": "particle-ai/particle-1:free", "cost": "free" },
+      "fallbacks": [
+        { "provider": "google", "model": "gemini-3-flash", "cost": "free-tier" },
+        { "provider": "openrouter", "model": "nvidia/nemotron-3-ultra-550b-a55b:free", "cost": "free" },
+        { "provider": "openrouter", "model": "deepseek/deepseek-v4.1-flash-1017", "cost": "paid-cheap" }
+      ]
+    },
+    "coding-fast": {
+      "preferred": { "provider": "openrouter", "model": "deepseek/deepseek-v4.1-flash-1017", "cost": "paid-cheap" },
+      "fallbacks": [
+        { "provider": "openrouter", "model": "qwen/qwen3.7-flash", "cost": "paid-cheap" },
+        { "provider": "openrouter", "model": "google/gemma-4-31b-it:free", "cost": "free" },
+        { "provider": "openrouter", "model": "openrouter/auto-code", "cost": "router" }
+      ]
+    },
+    "review-independent": {
+      "preferred": { "provider": "openrouter", "model": "baidu/ernie-5.5-flash-preview:free", "cost": "free" },
+      "fallbacks": [
+        { "provider": "openrouter", "model": "nvidia/nemotron-3.5-lightning:free", "cost": "free" },
+        { "provider": "openrouter", "model": "openai/gpt-5-nano:batch", "cost": "paid-cheap" }
+      ]
+    },
+    "vision-design": {
+      "preferred": { "provider": "openrouter", "model": "google/gemma-4-31b-it:free", "cost": "free" },
+      "fallbacks": [
+        { "provider": "openrouter", "model": "google/gemma-4-26b-a4b-it:free", "cost": "free" },
+        { "provider": "openrouter", "model": "nvidia/nemotron-3.5-super-vl:free", "cost": "free" },
+        { "provider": "google", "model": "gemini-3-flash", "cost": "free-tier" }
+      ]
+    },
+    "design-code": {
+      "notes": "Frontend implementation. Qwen3.8 27B is paid but cheap; Gemma is the free fallback.",
+      "preferred": { "provider": "openrouter", "model": "qwen/qwen3.8-27b", "cost": "paid-cheap" },
+      "fallbacks": [
+        { "provider": "openrouter", "model": "qwen/qwen3-coder-flash", "cost": "paid-cheap" },
+        { "provider": "openrouter", "model": "google/gemma-4-31b-it:free", "cost": "free" },
+        { "provider": "openrouter", "model": "openrouter/free", "cost": "free" }
+      ]
+    },
+    "low-cost-general": {
+      "preferred": { "provider": "openrouter", "model": "liquid/lfm-3-1.7b:free", "cost": "free" },
+      "fallbacks": [
+        { "provider": "openrouter", "model": "recursive/flint-v1.0:free", "cost": "free" },
+        { "provider": "openrouter", "model": "openrouter/free", "cost": "free" }
+      ]
+    },
+    "router-model": {
+      "preferred": { "provider": "openrouter", "model": "typesafe/jev-router", "cost": "router" },
+      "fallbacks": [
+        { "provider": "openrouter", "model": "openrouter/pareto-code", "cost": "router" },
+        { "provider": "openrouter", "model": "openrouter/auto-code", "cost": "router" }
+      ]
+    }
+  }
+}

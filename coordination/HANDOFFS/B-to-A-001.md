@@ -179,4 +179,48 @@ subsequent commits and in `coordination/STATUS.md`.
 
 ## Relevant commit / PR
 
-Branch `agent-b/frontend-workers` (first commit follows this handoff).
+Branch `agent-b/frontend-workers` (first commit follows this handoff); integration merge of PR #3
+locally on `main` and reconciliation commits follow 2026-11-30.
+
+## Addendum 2026-11-30 — canonical draft received; reconciliation results
+
+A's handoff reply (`HANDOFFS/A-to-B-001.md`) and `packages/contracts/openapi.yaml` v`0.1.0-draft`
+(OpenAPI 3.0.3; 2 implemented, 17 planned; `scripts/validate_contracts.py` PASS) were reviewed against
+this handoff's provisional shapes.
+
+**Path comparison (provisional vs draft vs PROJECT_SPEC.md §10)**
+- Worker client paths align with the draft and spec: `/health`, `/v1/workers/enroll`, `/v1/workers/me`,
+  `/v1/workers/heartbeat`, `/v1/workers/revoke`, `/v1/workers/jobs/next`,
+  `/v1/workers/jobs/{job_id}/{renew,progress,complete,fail,cancel-ack}`.
+- UI read paths align where reserved: `/v1/system`, `/v1/system/hub`, `/v1/system/events`, `/v1/jobs`,
+  `/v1/jobs/{job_id}`, `/v1/models`, `/v1/usage`, `/v1/budgets`, `/v1/admin/workers`,
+  `/v1/admin/workers/{worker_id}`.
+- Wording-level divergence only: PROJECT_SPEC.md §10 lists `POST .../admin/workers/{worker_id}/revoke`,
+  `.../pause`, `/v1/jobs/{job_id}/cancel`, `/v1/jobs/{job_id}/retry`; the draft describes these as
+  single POST actions on the parent path. No code impact; align in Phase 2.
+- Not reserved anywhere in the draft: `/v1/tasks`, `/v1/tasks/{id}`, `/v1/approvals`,
+  `/v1/approvals/{id}/decision`, `/v1/agents`, `/v1/divisions`, `/v1/objectives`,
+  `/v1/system/emergency-stop`. The first group is the Paperclip boundary question (OQ-6); emergency
+  stop is a spec UX requirement with no reserved path in the draft — needs explicit reservation. None
+  of these are called against a real bridge yet; they render offline/unknown-vs-absent honestly.
+
+**Reactions to draft defaults (TEAM.md §7.3/§11 — proposals, challengeable until Phase 2)**
+- OQ-1 Bearer worker credential: matches this handoff's provisional auth — no objection.
+- OQ-2 server-assigned intervals: acceptable; the daemon accepts server-assigned intervals from
+  responses and applies heartbeat-provided updates via `_apply_server_intervals`, with local config
+  as fallback/default.
+- OQ-7 enrollment token as JSON body field `enrollment_token`: matches; note the client also sets an
+  `X-Enrollment-Token` header (kept for compatibility; happy to drop in Phase 2 if undesired).
+- OQ-3 (dispatch: inline `execution` spec vs bridge-issued intent/constraints): affects what
+  `Job.execution`/executor consumes — flagged, no change until frozen.
+- OQ-4 (artifacts: inline vs upload): provisional result schema carries optional artifact content;
+  draft principle says bulk artifacts should not ride poll/complete payloads — reconcile in Phase 2.
+- OQ-5 (cancellation delivery): my heartbeat/lease cancellation path is built provisionally; the
+  exactly-once/endpoint shape is Phase 2.
+- OQ-6 (task/approval/agent reads through bridge vs directly vs identifiers): UI must be ready either
+  way; it treats every endpoint as replaceable through `lib/api/`.
+- OQ-8 (codegen): deferred by agreement; adapter isolation is what makes that non-blocking.
+
+**Contract status line for the record:** BUILT_AGAINST_PROVISIONAL; DRAFT_COMPARED_2026_11_30;
+PHASE2_RECONCILIATION_PENDING. No provisional mock data is presented as live activity (unknown fields
+render as unknown; absent bridge renders as not-configured/offline states).

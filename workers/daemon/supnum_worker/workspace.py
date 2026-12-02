@@ -21,12 +21,23 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 
 from .platform_info import find_git
 from .protocol import Artifact, Job
 from .redaction import redact
 
 _SAFE_ID = re.compile(r"[^A-Za-z0-9._-]")
+# Job-supplied clone URLs must never reach git's transport helpers (ext::) or the
+# local filesystem (file://, bare paths). Only network transports are allowed.
+_ALLOWED_GIT_SCHEMES = frozenset({"https", "http", "ssh", "git"})
+# Match scheme:// (not scp-like host:path which has no // after scheme)
+_SCHEME_PREFIX = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*):(?=//)")
+_SCP_LIKE = re.compile(
+    r"^(?:(?P<user>[A-Za-z0-9_][A-Za-z0-9._-]*)@)?"
+    r"(?P<host>[A-Za-z0-9][A-Za-z0-9._-]*):(?P<path>[^/\s-][^\s]*)$"
+)
+_INVALID_REF_CHARS = set("~^:?*[\\")
 _DEFAULT_ARTIFACT_GLOBS = ["artifacts/**/*", "test-results/**/*", "coverage/**/*"]
 _IGNORED_DIRS = {
     ".git",
@@ -72,6 +83,7 @@ class WorkspaceManager:
         keep_workspaces: int = 5,
         max_artifact_bytes: int = 2_000_000,
         inline_artifact_bytes: int = 64_000,
+        allow_local_repositories: bool = False,
     ) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.workspaces_root = self.data_dir / "workspaces"
@@ -81,6 +93,9 @@ class WorkspaceManager:
         self.keep_workspaces = keep_workspaces
         self.max_artifact_bytes = max_artifact_bytes
         self.inline_artifact_bytes = inline_artifact_bytes
+        # Local paths are opt-in for trusted administration/tests; job payloads
+        # must never be able to request one.
+        self.allow_local_repositories = allow_local_repositories
         self.workspaces_root.mkdir(parents=True, exist_ok=True)
         self.evidence_root.mkdir(parents=True, exist_ok=True)
         self._restrict(self.workspaces_root)
@@ -101,6 +116,9 @@ class WorkspaceManager:
         git_available = bool(self.git_binary)
 
         if repo_url:
+            self._validate_repository_url(repo_url, allow_local=self.allow_local_repositories)
+            if base_ref:
+                self._validate_git_ref(base_ref, "repository.base_ref")
             if not self.git_binary:
                 raise WorkspaceError(
                     "GIT_UNAVAILABLE",
@@ -359,6 +377,84 @@ class WorkspaceManager:
             ("core.autocrlf", "false"),
         ):
             self._run_git_optional(["-C", str(workdir), "config", key, value], timeout=30)
+
+    @staticmethod
+    def _validate_git_argument(value: str, field_name: str) -> None:
+        """Reject values that git would parse as an option.
+
+        Git accepts options after positional arguments, so a job-supplied
+        ``--upload-pack=...`` or ``--ext-diff`` must never reach the command line.
+        """
+        if not isinstance(value, str) or not value:
+            raise WorkspaceError("INVALID_GIT_ARGUMENT", f"{field_name} must be a non-empty string")
+        if value.startswith("-"):
+            raise WorkspaceError("INVALID_GIT_ARGUMENT", f"INVALID_GIT_ARGUMENT: {field_name} must not start with '-'")
+        if any(ord(char) < 32 or ord(char) == 127 for char in value):
+            raise WorkspaceError("INVALID_GIT_ARGUMENT", f"INVALID_GIT_ARGUMENT: {field_name} contains control characters")
+
+    def _validate_repository_url(self, value: str, *, allow_local: bool | None = None) -> None:
+        """Only allow network transports for job-supplied clone URLs.
+
+        ``ext::sh -c ...`` would give a job arbitrary command execution on the
+        host, while ``file://`` and bare paths would expose host files. Allow
+        https/http/ssh/git URLs and scp-style ``host:path`` syntax only; bare
+        local paths are accepted solely when explicitly enabled by an operator.
+        """
+        if allow_local is None:
+            allow_local = self.allow_local_repositories
+        WorkspaceManager._validate_git_argument(value, "repository.url")
+        if any(char.isspace() for char in value):
+            raise WorkspaceError("UNSAFE_REPOSITORY_URL", "UNSAFE_REPOSITORY_URL: repository.url must not contain whitespace")
+        scheme_match = _SCHEME_PREFIX.match(value)
+        if scheme_match:
+            scheme = scheme_match.group(1).lower()
+            if scheme in _ALLOWED_GIT_SCHEMES:
+                parsed = urlparse(value)
+                if not parsed.netloc or any(char.isspace() for char in parsed.netloc):
+                    raise WorkspaceError(
+                        "UNSAFE_REPOSITORY_URL", "UNSAFE_REPOSITORY_URL: repository.url must name a remote host"
+                    )
+                return
+            # A Windows drive letter is a bare local path, not a URL scheme.
+            if not (allow_local and len(scheme) == 1 and value[2:3] in ("/", "\\")):
+                raise WorkspaceError(
+                    "UNSAFE_REPOSITORY_URL",
+                    f"UNSAFE_REPOSITORY_URL: repository.url scheme {scheme!r} is not allowed; "
+                    "use https://, http://, ssh://, git:// or host:path",
+                )
+        else:
+            scp_like = _SCP_LIKE.match(value)
+            if scp_like:
+                host = scp_like.group("host")
+                # Reject Windows drive letters (single letter host) as scp-like URLs
+                if len(host) == 1 and host.isalpha() and not allow_local:
+                    pass  # fall through to raise
+                elif ".." not in Path(scp_like.group("path")).parts:
+                    return
+        if allow_local:
+            local = Path(value)
+            if local.is_absolute() and ".." not in local.parts:
+                return
+        raise WorkspaceError(
+            "UNSAFE_REPOSITORY_URL",
+            "UNSAFE_REPOSITORY_URL: repository.url must be an https://, http://, ssh://, git:// or scp-style URL (or absolute local path with allow_local_repositories=True)",
+        )
+
+    @staticmethod
+    def _validate_git_ref(value: str, field_name: str) -> None:
+        """Validate a base ref using git check-ref-format-style rules."""
+        WorkspaceManager._validate_git_argument(value, field_name)
+        if (
+            any(char.isspace() for char in value)
+            or any(char in value for char in _INVALID_REF_CHARS)
+            or ".." in value
+            or "@{" in value
+            or ".lock" in value
+            or value.startswith("/")
+            or value.endswith(("/", "."))
+            or value == "@"
+        ):
+            raise WorkspaceError("INVALID_GIT_REF", f"INVALID_GIT_REF: {field_name} is not a valid git ref")
 
     def _run_git(self, args: List[str], cwd: str, timeout: float, what: str) -> str:
         code, output = self._run_git_optional(args, timeout=timeout, cwd=cwd)

@@ -6,6 +6,7 @@ from fake_hub import FakeHub
 from supnum_worker.api_client import (
     HubAuthError,
     HubClient,
+    HubError,
     ProtocolViolation,
     RetryPolicy,
 )
@@ -165,6 +166,15 @@ def test_revocation_endpoint():
         _, client = enroll(hub)
         client.revoke()
         assert hub.state.revoked
+
+
+def test_redirects_are_refused_so_credentials_cannot_leak():
+    with FakeHub() as hub, FakeHub() as target:
+        _, client = enroll(hub)
+        hub.state.redirect_to = f"{target.url}/v1/workers/me"
+        with pytest.raises(HubError):
+            client._request("GET", "/redirect")
+        assert target.state.requests == []
 
 
 def test_retry_policy_backoff_is_bounded():

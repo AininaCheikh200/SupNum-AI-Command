@@ -28,6 +28,7 @@ class FakeHubState:
         self.poll_interval = poll_interval
         self.lease_seconds = lease_seconds
         self.enrollment_tokens: Dict[str, str] = {}
+        self.redirect_to: Optional[str] = None
         self.workers: Dict[str, Dict[str, Any]] = {}
         self.credentials: Dict[str, str] = {}
         self.jobs: List[Dict[str, Any]] = []
@@ -146,6 +147,13 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         path = parsed.path
+        if path == "/redirect":
+            self._record(path, None)
+            self.send_response(302)
+            self.send_header("Location", self.state.redirect_to or "http://127.0.0.1:9/leak")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if path == "/health":
             self._record(path, None)
             self._json(200, {"status": "ok", "service": "fake-supnum-hub"})

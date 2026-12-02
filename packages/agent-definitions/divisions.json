@@ -1,0 +1,70 @@
+{
+  "$schema": "./schema/divisions.schema.json",
+  "version": "1.0.0",
+  "divisions": [
+    {
+      "id": "executive",
+      "name": "Executive",
+      "purpose": "Interpret objectives, decompose into tasks, assign divisions, track blockers, request reviews, escalate decisions.",
+      "lead": "executive-lead",
+      "modelAlias": "reasoning-strong",
+      "approvalRequiredFor": ["merge", "release", "deploy", "destructive", "budget-increase"]
+    },
+    {
+      "id": "design",
+      "name": "Design",
+      "purpose": "Turn the competition theme into user journeys, information architecture, design tokens and component specs.",
+      "lead": "design-director",
+      "modelAlias": "vision-design",
+      "deliverables": ["user-journeys", "page-inventory", "design-tokens", "component-inventory", "responsive-rules", "a11y-requirements"]
+    },
+    {
+      "id": "frontend",
+      "name": "Frontend",
+      "purpose": "Implement the Next.js command UI from approved specs and design tokens.",
+      "lead": "frontend-lead",
+      "modelAlias": "coding-fast",
+      "deliverables": ["components", "pages", "tests", "storybook-stories", "a11y-fixes"]
+    },
+    {
+      "id": "backend",
+      "name": "Backend",
+      "purpose": "Build the bridge, worker protocol, persistence and Paperclip/OpenHands integration.",
+      "lead": "backend-lead",
+      "modelAlias": "coding-fast",
+      "deliverables": ["endpoints", "workers", "migrations", "integration-tests", "runbooks"]
+    },
+    {
+      "id": "security",
+      "name": "Security",
+      "purpose": "Threat-model, review auth boundaries, audit secrets and network exposure, verify isolation.",
+      "lead": "security-reviewer",
+      "modelAlias": "review-independent",
+      "deliverables": ["threat-model", "security-report", "remediation-plan"]
+    },
+    {
+      "id": "qa",
+      "name": "QA",
+      "purpose": "Independent verification: unit, integration, e2e, load and failure-injection tests.",
+      "lead": "qa-engineer",
+      "modelAlias": "review-independent",
+      "deliverables": ["test-plan", "test-report", "regression-suite"]
+    },
+    {
+      "id": "integration",
+      "name": "Integration",
+      "purpose": "Wire UI to bridge to workers, reconcile contracts, manage releases.",
+      "lead": "integration-lead",
+      "modelAlias": "coding-fast",
+      "deliverables": ["wiring", "contract-reconciliation", "release-checklist"]
+    },
+    {
+      "id": "docs",
+      "name": "Docs",
+      "purpose": "Synthesize beautiful, accurate documentation and sprint reports.",
+      "lead": "docs-writer",
+      "modelAlias": "low-cost-general",
+      "deliverables": ["architecture-doc", "sprint-report", "acceptance-report", "runbook"]
+    }
+  ]
+}

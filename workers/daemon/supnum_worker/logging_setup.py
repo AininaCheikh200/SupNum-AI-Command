@@ -13,6 +13,7 @@ from .redaction import SecretRedactor, get_default_redactor
 
 _CONFIGURED = False
 _OWN_HANDLERS: list = []
+_LOG_FILES: set = set()
 
 
 class RedactionFilter(logging.Filter):
@@ -58,34 +59,37 @@ def setup_logging(
     root = logging.getLogger()
     numeric = getattr(logging, str(level).upper(), logging.INFO)
     root.setLevel(numeric)
-    if _CONFIGURED:
-        return logging.getLogger("supnum_worker")
-
     formatter = RedactingFormatter(redactor)
-    stream = logging.StreamHandler(sys.stderr)
-    stream.setFormatter(formatter)
-    stream.addFilter(RedactionFilter(redactor))
-    root.addHandler(stream)
-    _OWN_HANDLERS.append(stream)
+
+    if not _CONFIGURED:
+        stream = logging.StreamHandler(sys.stderr)
+        stream.setFormatter(formatter)
+        stream.addFilter(RedactionFilter(redactor))
+        root.addHandler(stream)
+        _OWN_HANDLERS.append(stream)
+        _CONFIGURED = True
 
     if log_file is not None:
-        try:
-            log_file.parent.mkdir(parents=True, exist_ok=True)
-            handler = logging.handlers.RotatingFileHandler(
-                str(log_file), maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8"
-            )
-            handler.setFormatter(formatter)
-            handler.addFilter(RedactionFilter(redactor))
-            root.addHandler(handler)
-            _OWN_HANDLERS.append(handler)
+        target = Path(log_file).expanduser()
+        key = str(target.resolve()) if target.parent.exists() else str(target)
+        if key not in _LOG_FILES:
             try:
-                os.chmod(log_file, 0o600)
-            except OSError:
-                pass
-        except OSError as exc:  # pragma: no cover - filesystem dependent
-            root.warning("Could not open log file %s: %s", log_file, exc)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                handler = logging.handlers.RotatingFileHandler(
+                    str(target), maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8"
+                )
+                handler.setFormatter(formatter)
+                handler.addFilter(RedactionFilter(redactor))
+                root.addHandler(handler)
+                _OWN_HANDLERS.append(handler)
+                _LOG_FILES.add(key)
+                try:
+                    os.chmod(target, 0o600)
+                except OSError:
+                    pass
+            except OSError as exc:  # pragma: no cover - filesystem dependent
+                root.warning("Could not open log file %s: %s", target, exc)
 
-    _CONFIGURED = True
     return logging.getLogger("supnum_worker")
 
 
@@ -100,4 +104,5 @@ def reset_logging_for_tests() -> None:
         except Exception:
             pass
     _OWN_HANDLERS.clear()
+    _LOG_FILES.clear()
     _CONFIGURED = False

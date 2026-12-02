@@ -90,6 +90,19 @@ class RetryPolicy:
         return max(0.0, raw)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects so the Bearer credential never leaves the configured hub."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
+        raise urllib.error.HTTPError(
+            req.full_url,
+            code,
+            f"refusing to follow redirect to {redact(newurl)}",
+            headers,
+            fp,
+        )
+
+
 def build_ssl_context(verify_tls: bool, ca_bundle: Optional[str]) -> ssl.SSLContext:
     if not verify_tls:
         context = ssl.create_default_context()
@@ -123,7 +136,10 @@ class HubClient:
         self.logger = logger or logging.getLogger("supnum_worker.api")
         self._sleep = sleep
         self._context = build_ssl_context(verify_tls, ca_bundle)
-        self._opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=self._context))
+        self._opener = urllib.request.build_opener(
+            urllib.request.HTTPSHandler(context=self._context),
+            _NoRedirect(),
+        )
 
     # ------------------------------------------------------------------ transport
     def _url(self, path: str, params: Optional[Mapping[str, Any]] = None) -> str:

@@ -1,0 +1,51 @@
+# Optional integration services for the SUPNUM hub.
+#
+# These are NOT started by the root compose file. Enable a profile explicitly:
+#   docker compose -f compose.yaml -f infra/docker-compose.integrations.yaml --profile llm up -d
+#   docker compose -f compose.yaml -f infra/docker-compose.integrations.yaml --profile agents up -d
+#
+# Private network only: no host ports are published. Reach them from the hub UI
+# through the bridge, not from the browser.
+name: supnum-ai-command-integrations
+
+services:
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    profiles: ["llm"]
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      DATABASE_URL: ${LITELLM_DATABASE_URL:-}
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  openhands:
+    image: ghcr.io/all-hands-ai/openhands:latest
+    profiles: ["agents"]
+    environment:
+      # OpenHands talks to the gateway, never to a provider directly.
+      LLM_BASE_URL: http://litellm:4000
+      LLM_API_KEY: ${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY}
+      LLM_MODEL: coding-fast
+      SANDBOX_RUNTIME_CONTAINER_IMAGE: ghcr.io/all-hands-ai/runtime:latest
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - openhands_state:/home/openhands/.openhands
+    depends_on:
+      - litellm
+    restart: unless-stopped
+
+volumes:
+  openhands_state:
