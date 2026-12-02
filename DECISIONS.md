@@ -80,7 +80,7 @@ messages d'erreur en français.
 dégénérés ; aucun réseau.
 **Alternatives :** bibliothèque de calcul (rejetée : aucune ne couvre ce besoin) ; valeurs figées
 (rejetées : ce serait de la fausse interactivité).
-**Impact :** 27 tests de formules (taille, cadre, pression, braquets, terrain, météo, navigation,
+**Impact :** 32 tests de formules (taille, cadre, pression, braquets, terrain, météo, navigation,
 comparaison, entretien, confort).
 
 ## D8 — Données de démonstration reconstituées, assumées

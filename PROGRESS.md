@@ -40,7 +40,7 @@ Branche : `Ainina200` · Worktree : `C:\Users\aaini\cameleon` · `main` jamais t
 
 **Objectif :** verrouiller chaque formule et chaque décision de persona.
 
-- 47 tests / 5 fichiers : persona (6), contraste (2), voix (3), formules (29), modules (5).
+- 47 tests / 5 fichiers : persona (6), contraste (2), voix (3), formules (32), modules (4).
 - Cas limites testés : bornes, NaN, entrejambe > taille, cassette vide, charge > max, vent fort.
 - Contraste vérifié pour 15 personas (5 produits × 3 niveaux), seuil 4,5:1.
 
