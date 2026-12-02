@@ -19,8 +19,9 @@ No secret values appear in this report or in Git. `.env` and `apps/command-ui/.e
 | Playwright MCP | **Connected** | `opencode mcp list` → tools loaded in this session |
 | Figma MCP | **Configured, awaiting sign-in** | enabled in `opencode.json`; complete OAuth via `/mcps` |
 | Canvas LMS MCP | **Installed, disabled** | `canvas-mcp-1.19.0`; needs `CANVAS_API_URL` + `CANVAS_API_TOKEN` |
-| LiteLLM gateway | **Not deployed** | Docker not installed at setup time (see §5) |
-| OpenHands runtime | **Not deployed** | Docker not installed at setup time (see §5) |
+| Docker Desktop | **Installed, not started** | `C:\Program Files\Docker\Docker`; WSL2 features enabled, **reboot required** (DISM exit 3010) |
+| LiteLLM gateway | **Not deployed** | Waiting on Docker/WSL2 after reboot (see §5) |
+| OpenHands runtime | **Not deployed** | Waiting on Docker/WSL2 after reboot (see §5) |
 | Tailscale | **Not installed** | optional; local-only networking chosen |
 
 Ports 8787 and 3000 are occupied by our own services; 4000 is free. Bridge and UI are bound to the machine; **no firewall rule was added** and no router port forwarding exists, so they are not exposed to other LAN devices yet.
@@ -109,7 +110,7 @@ The worker leased the job, cloned the repo, ran pytest, and reported completion.
 |---|---|---|
 | Canvas MCP connection / real report | No `CANVAS_API_TOKEN` / `CANVAS_API_URL` | `canvas-lms` left `disabled: true`; sample report is labelled |
 | Figma MCP live connection | OAuth needs an interactive `/mcps` sign-in | server is enabled but `mcp list` shows *needs authentication* |
-| LiteLLM + OpenHands live | Docker/WSL were absent; an elevated install was launched but WSL download failed (`connection with the server was terminated abnormally`) and may need a reboot | jobs ran in **local** mode only; `execution_ready=false` on the worker |
+| LiteLLM + OpenHands live | Docker Desktop is installed but WSL2 needs the pending reboot; the policy has no permissive fallback | jobs ran in **local** mode only; `execution_ready=false` on the worker |
 | Paid provider calls | No `OPENROUTER_API_KEY`; only heuristic routing was exercised | no model completion was made; router returned an alias only |
 | Second physical worker | No second laptop available | token + commands prepared, not executed |
 | Cross-device LAN reachability | Firewall rule declined by operator | bridge is local-only for now |
@@ -141,6 +142,26 @@ Invoke-RestMethod http://127.0.0.1:8787/health
 Invoke-RestMethod http://127.0.0.1:8787/ready
 Invoke-WebRequest http://127.0.0.1:3000 -UseBasicParsing
 ```
+
+### After the pending reboot (Docker Desktop / WSL2)
+
+Docker Desktop was installed and the `VirtualMachinePlatform` + `Microsoft-Windows-Subsystem-Linux` features were enabled (DISM exit **3010 = reboot required**). After rebooting:
+
+1. Launch **Docker Desktop** once and accept its licence (interactive, one time).
+2. Confirm the engine is up: `docker version` and `docker info`.
+3. Confirm WSL: `wsl --status` (if missing, run `wsl --install --no-distribution` again — the first attempt hit a transient download error).
+4. Restart Worker 1; its capability report should flip to `execution_ready=true`.
+5. Deploy the optional integrations:
+
+```powershell
+cd C:\Users\aaini\SupNum-AI-Command
+docker compose -f compose.yaml -f infra/docker-compose.integrations.yaml --profile llm up -d
+docker compose -f compose.yaml -f infra/docker-compose.integrations.yaml --profile agents up -d
+Invoke-RestMethod http://127.0.0.1:4000/health/liveliness   # LiteLLM
+Invoke-RestMethod http://127.0.0.1:3000/health             # OpenHands (if mapped)
+```
+
+Until Docker is running, jobs must use `execution.mode = "local"`.
 
 ---
 
