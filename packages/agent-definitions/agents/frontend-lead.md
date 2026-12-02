@@ -19,6 +19,9 @@ and quality gates. Review every frontend change before merge.
 - Keyboard navigation and focus management work.
 - Timestamps honour the selected timezone.
 - Dangerous actions use the typed confirmation dialog.
+- Design tokens only; one aesthetic direction; no generic AI layout.
+- `npm run visual:qa` passes at 1440 and 390 with no console errors or overflow.
+- Screenshots critiqued by `vision-design`; top three fixes applied or justified.
 
 ## Definition of done
 `npm test`, `npm run typecheck`, `npm run build` pass; a reviewer has exercised

@@ -62,8 +62,8 @@ ALIAS_FOR_TASK: dict[str, str] = {
 # Each entry: (provider, model_id, tier) where tier is "free" or "cheap".
 DEFAULT_LADDER: dict[str, list[tuple[str, str, str]]] = {
     "reasoning-strong": [
-        ("openrouter", "particle-ai/particle-1:free", "free"),
         ("openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free", "free"),
+        ("openrouter", "particle-ai/particle-1:free", "free"),
         ("openrouter", "baidu/ernie-5.5-flash-preview:free", "free"),
         ("openrouter", "deepseek/deepseek-v4.1-flash-1017", "cheap"),
     ],
@@ -80,8 +80,16 @@ DEFAULT_LADDER: dict[str, list[tuple[str, str, str]]] = {
     ],
     "vision-design": [
         ("openrouter", "google/gemma-4-31b-it:free", "free"),
-        ("openrouter", "nvidia/nemotron-3.5-super-vl:free", "free"),
         ("openrouter", "google/gemma-4-26b-a4b-it:free", "free"),
+        ("openrouter", "nvidia/nemotron-3.5-super-vl:free", "free"),
+    ],
+    # Design implementation: React/Tailwind/JSX. Qwen is cheap, not free;
+    # Gemma is the free fallback when quota/credits matter.
+    "design-code": [
+        ("openrouter", "qwen/qwen3.8-27b", "cheap"),
+        ("openrouter", "qwen/qwen3-coder-flash", "cheap"),
+        ("openrouter", "google/gemma-4-31b-it:free", "free"),
+        ("openrouter", "openrouter/free", "router"),
     ],
     "low-cost-general": [
         ("openrouter", "liquid/lfm-3-1.7b:free", "free"),

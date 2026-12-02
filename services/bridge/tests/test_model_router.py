@@ -75,6 +75,14 @@ def test_rotates_between_equivalent_unmeasured_candidates():
     assert second.model != first.model, "unmeasured equivalents should rotate"
 
 
+def test_design_code_alias_prefers_qwen_then_free_gemma():
+    router = ModelRouter()
+    decision = router.select("Build the React component", prefer="design-code")
+    assert decision.alias == "design-code"
+    assert "qwen" in decision.model
+    assert any("gemma" in f["model"] for f in decision.fallbacks)
+
+
 def test_router_model_alias_uses_jev_first():
     router = ModelRouter()
     decision = router.select("anything", prefer="router-model")

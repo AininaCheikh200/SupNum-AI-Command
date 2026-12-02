@@ -11,6 +11,7 @@ ALIASES = {
     "coding-fast",
     "review-independent",
     "vision-design",
+    "design-code",
     "low-cost-general",
     "router-model",
 }
