@@ -47,7 +47,9 @@ async function main() {
       page.on("pageerror", (error) => consoleErrors.push(`pageerror: ${error.message}`));
 
       try {
-        await page.goto(`${BASE_URL}${route}`, { waitUntil: "networkidle", timeout: 20000 });
+        // The dashboard keeps a live polling connection open, so
+        // "networkidle" never settles. Wait for load, then let hydration finish.
+        await page.goto(`${BASE_URL}${route}`, { waitUntil: "load", timeout: 20000 });
         await page.waitForTimeout(400);
 
         const overflow = await page.evaluate(

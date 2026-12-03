@@ -107,41 +107,51 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (bridgeConfigured === false) return;
-    if (typeof window === "undefined" || typeof EventSource === "undefined") return;
-    let source: EventSource | null = null;
-    let retry: ReturnType<typeof setTimeout> | null = null;
+    // The bridge exposes a JSON event list, not an SSE stream. Poll it so the
+    // dashboard still refreshes on new events without a failing EventSource.
     let closed = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let lastEventId: string | null = null;
 
-    const connect = () => {
+    const schedule = () => {
+      if (!closed) timer = setTimeout(pollEvents, 10_000);
+    };
+
+    const pollEvents = async () => {
       if (closed) return;
-      try {
-        source = new EventSource(bridgeUrl("/v1/system/events"));
-      } catch {
+      if (document.hidden) {
+        schedule();
         return;
       }
-      source.onopen = () => {
+      try {
+        const response = await fetch(bridgeUrl("/v1/system/events?limit=1"), {
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) throw new Error(`events ${response.status}`);
+        const data = (await response.json()) as { events?: Array<{ id?: string }> };
+        const latestId = data.events?.[0]?.id ?? null;
+        if (lastEventId === null) lastEventId = latestId;
+        else if (latestId !== lastEventId) {
+          lastEventId = latestId;
+          setRevision((value) => value + 1);
+        }
         setConnection("live");
         setLastContactAt(Date.now());
         setDetail(null);
-      };
-      source.onmessage = () => {
-        setLastContactAt(Date.now());
-        setRevision((value) => value + 1);
-      };
-      source.onerror = () => {
-        source?.close();
-        source = null;
-        if (closed) return;
-        setConnection((current) => (current === "offline" ? "offline" : "polling"));
-        retry = setTimeout(connect, 30_000);
-      };
+      } catch {
+        if (!closed) {
+          setConnection((current) => (current === "offline" ? "offline" : "polling"));
+        }
+      } finally {
+        schedule();
+      }
     };
 
-    connect();
+    void pollEvents();
     return () => {
       closed = true;
-      source?.close();
-      if (retry) clearTimeout(retry);
+      if (timer) clearTimeout(timer);
     };
   }, [bridgeConfigured]);
 
