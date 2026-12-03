@@ -33,3 +33,6 @@ desktop.ini
 
 # Generated Canvas reports contain personal data
 reports/
+
+# Visual QA screenshots are local evidence, not source
+apps/command-ui/artifacts/
